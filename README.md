@@ -1,4 +1,4 @@
-# FanucBlockConstruct — Fanuc M-6iB Domino Game
+# fanuc-m6ib-domino-vision — Fanuc M-6iB Domino Game
 
 Industrial Robotics (University of Aveiro) project implementing an interactive MATLAB domino game between a human player and a **Fanuc M-6iB** industrial manipulator (TCP/IP via `RobCOMM` / `INITSERVER`), using computer vision to detect `60 × 30 × 30 mm` dominoes (pip values `1` to `5`) and pneumatic *Pick & Place* manipulation.
 
@@ -7,10 +7,34 @@ Industrial Robotics (University of Aveiro) project implementing an interactive M
 ## Project Structure
 
 ```text
-FanucBlockConstruct/
-├── domino_game.m                        # Main game script (vision + decision logic + Pick & Place)
+fanuc-m6ib-domino-vision/
+├── domino_game.m                        # Main game entry point (orchestrates source/ modules)
 ├── README.md                            # Project documentation
 ├── .gitignore
+├── source/
+│   ├── config/
+│   │   ├── loadCalibrations.m           # Loads camera_calib.mat & table_homography.mat
+│   │   └── createConfig.m               # Central configuration (IP, Z heights, vision thresholds)
+│   ├── vision/
+│   │   ├── captureCalibratedImage.m     # USB webcam capture + lens undistortion
+│   │   ├── detectDominoesInRegion.m     # 60x30 mm domino & pip detection (+ touching-blob split)
+│   │   ├── detectLeftPieces.m           # Available pieces table (left half)
+│   │   ├── detectRightOpenEnds.m        # Assembly chain reconstruction & open ends (right half)
+│   │   ├── pixelToTable.m               # Homography conversion (pixels -> robot world mm)
+│   │   └── updateVisualization.m        # Live debug figure HUD
+│   ├── logic/
+│   │   ├── selectAndPlanMove.m          # Move selection, horizontal Y docking & J6 twist minimization
+│   │   └── wrapAngle180.m               # Angle normalization to [-180, 180) deg
+│   └── robot/
+│       ├── configureRetractPose.m       # High-Z out-of-FOV parking pose & neutral J6 setup
+│       ├── executePickAndPlaceFanuc.m   # Portal Pick & Place sequence + J6 unwind + retract
+│       ├── moveCartAbsSafe.m            # TCP-flushed Mov_Cart_Abs + arrival verification
+│       ├── moveJointsSafe.m             # TCP-flushed Mov_Joints + completion wait
+│       ├── liftVerticallyIfLow.m        # Purely vertical lift to Z_safe before horizontal motion
+│       ├── unwindWristJ6.m              # Mid-air J6 hose unwinding back to neutral angle
+│       ├── retractOutOfView.m           # High-altitude retract out of camera FOV
+│       ├── flushTCPBuffer.m             # Drains stale TCP bytes before commands
+│       └── safeCloseComm.m              # Safe onCleanup Comm_Close wrapper
 ├── calibration/
 │   ├── capture_calibration_photos.m     # Step 1: capture checkerboard photos for intrinsic calibration
 │   ├── detect_table_corners.m           # Step 2: detect outer checkerboard corners P1..P4 on the table
@@ -85,7 +109,7 @@ FanucBlockConstruct/
 3. Verify the detected pip values (`1`–`5`), `(X, Y)` centers in mm, and world angles in the figure and console table.
 
 ### C) Test the Game in Simulation Mode (No Robot Motion)
-1. In `domino_game.m` (`createConfig`), temporarily set:
+1. In `source/config/createConfig.m`, temporarily set:
    ```matlab
    cfg.simulationMode = true;
    ```
@@ -97,7 +121,7 @@ FanucBlockConstruct/
 
 ## 3. Running the Live Game (`domino_game.m`)
 
-1. In `domino_game.m`, ensure `cfg.simulationMode = false;`.
+1. In `source/config/createConfig.m`, ensure `cfg.simulationMode = false;`.
 2. Park the robot arm outside the camera field of view with the pneumatic gripper hoses untwisted.
 3. With `INITSERVER` **`RUNNING`** and a safe Teach Pendant speed override (`15%–30%` for initial runs), run from the repository root:
    ```matlab
@@ -109,7 +133,7 @@ FanucBlockConstruct/
    - Make your move manually on the right half (leaving ~`4 mm` gap between pieces), move your hand clear, and press **`[ENTER]`** for the robot's turn.
    - Type **`q`** + `[ENTER]` to exit and close TCP communication (`Comm_Close`).
 
-### Key Configuration Parameters (`domino_game.m` -> `createConfig`)
+### Key Configuration Parameters (`source/config/createConfig.m`)
 - `cfg.robotIP` / `cfg.robotPort`: Fanuc controller IP and port (`'192.168.0.230'`, `4900`).
 - `cfg.gripperAngleOffsetDeg`: change from `0.0` to `90.0` if the gripper jaws close across the domino length (`60 mm`) instead of its width (`30 mm`).
 - `cfg.initialPiece` / `cfg.initialBoardPosMM`: first piece and `[X, Y]` placement position (`[5, 5]` at `[776.395, 226.375]`).
