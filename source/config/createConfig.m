@@ -22,13 +22,15 @@ function cfg = createConfig(tableData)
     cfg.gripperAngleOffsetDeg = 0.0;
 
     % Speeds, tolerances & timeouts (fanuctoolbox)
-    cfg.jointSpeed      = 200;
-    cfg.travelSpeed     = 250;
-    cfg.approachSpeed   = 70;           % Controlled purely vertical descent/ascent
-    cfg.gripperPauseSec = 0.6;
-    cfg.moveTimeoutSec  = 120.0;        % Supports low Teach Pendant overrides (e.g. 10-15%)
-    cfg.arrivalTolMM    = 4.0;          % Position confirmation tolerance via Get_Cart_Abs
-    cfg.retractCartXYZ  = [400.0, 0.0, max(cfg.zSafe + 35.0, 245.0)];
+    cfg.jointSpeed         = 200;
+    cfg.travelSpeed        = 250;
+    cfg.approachSpeed      = 70;        % Controlled purely vertical descent/ascent
+    cfg.gripperPauseSec    = 0.6;
+    cfg.moveTimeoutSec     = 120.0;     % Supports low Teach Pendant overrides (e.g. 10-15%)
+    cfg.arrivalTolMM       = 4.0;       % Cartesian XYZ arrival tolerance via Get_Cart_Abs
+    cfg.arrivalAngleTolDeg = 3.0;       % Orientation R arrival tolerance (deg)
+    cfg.jointTolDeg        = 1.5;       % Joint-space arrival tolerance via Get_Joints (deg)
+    cfg.retractCartXYZ     = [400.0, 0.0, max(cfg.zSafe + 35.0, 245.0)];
 
     % Initial piece & start pose (horizontal in image = aligned with robot Y axis)
     cfg.initialPiece      = [5, 5];
