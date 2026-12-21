@@ -10,3 +10,4 @@ function safeCloseComm(robCOMM)
         warning('domino_game:CloseError', 'Error closing communication: %s', ME.message);
     end
 end
+

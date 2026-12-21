@@ -176,3 +176,4 @@ function u = normalizeVec(v)
         u = v / n;
     end
 end
+

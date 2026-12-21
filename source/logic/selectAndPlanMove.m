@@ -252,3 +252,4 @@ function ok = checkPickPlaceReach(robCOMM, X_pick, Y_pick, R_pick, X_place, Y_pl
          ~isempty(stPlaceSafe) && ~contains(stPlaceSafe, 'NOK', 'IgnoreCase', true) && ...
          ~isempty(stPlace)     && ~contains(stPlace,     'NOK', 'IgnoreCase', true);
 end
+

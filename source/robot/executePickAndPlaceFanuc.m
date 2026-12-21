@@ -42,3 +42,4 @@ function executePickAndPlaceFanuc(robCOMM, movePlan, retract, cfg)
     unwindWristJ6(robCOMM, retract.j6Neutral, cfg);
     retractOutOfView(robCOMM, retract, cfg);
 end
+

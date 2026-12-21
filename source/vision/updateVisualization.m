@@ -63,3 +63,4 @@ function hFig = updateVisualization(hFig, img, midX, leftDominoes, rightDominoes
     hold off;
     drawnow;
 end
+

@@ -4,3 +4,4 @@ function [x_mm, y_mm] = pixelToTable(x_px, y_px, tform)
     x_mm = ptsMM(:, 1);
     y_mm = ptsMM(:, 2);
 end
+

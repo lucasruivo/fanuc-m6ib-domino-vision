@@ -9,3 +9,4 @@ function retractOutOfView(robCOMM, retract, cfg)
         unwindWristJ6(robCOMM, retract.j6Neutral, cfg);
     end
 end
+

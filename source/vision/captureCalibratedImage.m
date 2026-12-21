@@ -21,3 +21,4 @@ function img = captureCalibratedImage(cameraParams, ~)
 
     img = undistortImage(imgRaw, cameraParams);
 end
+

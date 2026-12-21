@@ -6,3 +6,4 @@ function flushTCPBuffer(robCOMM)
         read(robCOMM.handle, robCOMM.handle.NumBytesAvailable);
     end
 end
+

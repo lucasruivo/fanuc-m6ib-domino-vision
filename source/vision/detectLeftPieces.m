@@ -19,3 +19,4 @@ function [piecesTable, dominoes] = detectLeftPieces(imgLeft, offsetX, tform, cfg
         [dominoes.angle_mm]', ...
         'VariableNames', {'ID', 'ValueA', 'ValueB', 'X_px', 'Y_px', 'Angle'});
 end
+

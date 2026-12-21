@@ -37,3 +37,4 @@ function retract = configureRetractPose(robCOMM, jInit, posInit, tform, cameraPa
         end
     end
 end
+

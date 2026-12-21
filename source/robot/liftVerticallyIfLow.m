@@ -6,3 +6,4 @@ function liftVerticallyIfLow(robCOMM, cfg)
                         curPos(2, 1), curPos(2, 2), curPos(2, 3), cfg.approachSpeed, cfg);
     end
 end
+

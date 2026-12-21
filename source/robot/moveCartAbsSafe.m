@@ -29,3 +29,4 @@ function confirmCartesianArrival(robCOMM, targetXYZ, tolMM)
         pause(0.12);
     end
 end
+

@@ -61,3 +61,4 @@ function val = getFieldOrDefault(s, fieldNames, defaultVal)
     end
     val = defaultVal;
 end
+

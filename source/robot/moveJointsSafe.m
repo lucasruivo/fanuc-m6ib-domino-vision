@@ -8,3 +8,4 @@ function moveJointsSafe(robCOMM, j, cfg)
               'Joint move did not complete successfully.');
     end
 end
+
