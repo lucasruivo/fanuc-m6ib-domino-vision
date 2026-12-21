@@ -1,7 +1,10 @@
 # macOS
 .DS_Store
 
-# MATLAB autosave / backup / temporary calibration files
+# MATLAB autosave / backup
 *.asv
 *.m~
+
+# Temporary calibration files
 calibration/temp_checkerboard_corners.mat
+calibration/temp_workspace_points.mat
