@@ -1,7 +1,12 @@
-function moveCartAbsSafe(robCOMM, x, y, z, w, p, r, vel, cfg)
+function moveCartAbsSafe(robCOMM, x, y, z, w, p, r, vel, cfg, tolMM)
 % MOVECARTABSSAFE Flushes stale TCP bytes, executes 16-arg Mov_Cart_Abs, waits for controller
 % acknowledgment, and blocks until Get_Cart_Abs confirms the robot physically reached (X,Y,Z,R)
 % and stopped moving (handles asynchronous RobCOMM replies such as 'Moving...1').
+%   tolMM (optional): XYZ arrival tolerance in mm; defaults to cfg.arrivalTolMM.
+    if nargin < 10 || isempty(tolMM)
+        tolMM = cfg.arrivalTolMM;
+    end
+
     flushTCPBuffer(robCOMM);
     Mov_Cart_Abs(robCOMM, x, y, z, w, p, r, 0, 1, 1, 0, 0, 0, 1, vel, 1);
     ok = WaitForFanucToStop(robCOMM, cfg.moveTimeoutSec);
@@ -9,17 +14,19 @@ function moveCartAbsSafe(robCOMM, x, y, z, w, p, r, vel, cfg)
         error('domino_game:CartMoveFailed', ...
               'Cartesian move to (%.1f, %.1f, %.1f) was rejected or timed out.', x, y, z);
     end
-    confirmCartesianArrival(robCOMM, [x, y, z], r, cfg);
+    confirmCartesianArrival(robCOMM, [x, y, z], r, tolMM, cfg);
 end
 
-function confirmCartesianArrival(robCOMM, targetXYZ, targetR, cfg)
+function confirmCartesianArrival(robCOMM, targetXYZ, targetR, tolMM, cfg)
 % Polls Get_Cart_Abs up to cfg.moveTimeoutSec until the TCP physically reaches targetXYZ
-% and targetR and remains stationary across consecutive readings.
+% (within tolMM) and targetR (within cfg.arrivalAngleTolDeg) and settles stationary.
     t0 = tic;
     lastLog = -2.0;
     prevXYZ = [];
     prevR = [];
     settledCount = 0;
+    errXYZ = inf;
+    errR = inf;
 
     while toc(t0) < cfg.moveTimeoutSec
         pos = Get_Cart_Abs(robCOMM);
@@ -38,7 +45,7 @@ function confirmCartesianArrival(robCOMM, targetXYZ, targetR, cfg)
                 deltaR   = inf;
             end
 
-            if errXYZ <= cfg.arrivalTolMM && errR <= cfg.arrivalAngleTolDeg && ...
+            if errXYZ <= tolMM && errR <= cfg.arrivalAngleTolDeg && ...
                deltaXYZ < 0.5 && deltaR < 0.5
                 settledCount = settledCount + 1;
                 if settledCount >= 2
@@ -61,7 +68,7 @@ function confirmCartesianArrival(robCOMM, targetXYZ, targetR, cfg)
         pause(0.15);
     end
 
-    error('domino_game:CartArrivalTimeout', ...
-          'Timeout (%.0f s) waiting for robot to physically reach (%.1f, %.1f, %.1f) R=%.1f deg.', ...
-          cfg.moveTimeoutSec, targetXYZ(1), targetXYZ(2), targetXYZ(3), targetR);
+    error('domino_game:ArrivalNotConfirmed', ...
+          'TCP did not reach (%.1f, %.1f, %.1f) R=%.1f deg within %.0f s (last error %.1f mm, %.1f deg).', ...
+          targetXYZ(1), targetXYZ(2), targetXYZ(3), targetR, cfg.moveTimeoutSec, errXYZ, errR);
 end

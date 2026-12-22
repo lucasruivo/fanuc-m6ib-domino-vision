@@ -113,7 +113,7 @@ fanuc-m6ib-domino-vision/
    ```matlab
    cfg.simulationMode = true;
    ```
-2. Place available pieces (including `[5|5]`) on the **left half** and leave the **right half** empty (or with a horizontal line of pieces).
+2. Place available pieces (including `[4|2]`) on the **left half** and leave the **right half** empty (or with a horizontal line of pieces).
 3. From the repository root, run `domino_game` and press **`[ENTER]`** in the Command Window.
 4. Verify the detected bank table, chosen piece, and green target overlay on the figure. Type `q` + `[ENTER]` to exit.
 
@@ -129,12 +129,13 @@ fanuc-m6ib-domino-vision/
    ```
 4. **Turn loop:**
    - **Left Half:** available pieces (piece bank).
-   - **Right Half:** assembly board (pieces are always placed strictly horizontally in a straight line along the robot `Y` axis; the initial piece is `[5|5]` at `X = 776.395 mm, Y = 226.375 mm`).
-   - Make your move manually on the right half (leaving ~`4 mm` gap between pieces), move your hand clear, and press **`[ENTER]`** for the robot's turn.
+   - **Right Half:** assembly board (pieces are always placed strictly horizontally in a straight line along the robot `Y` axis; the initial piece is `[4|2]` at `X = 710.0 mm, Y = 226.375 mm`).
+   - Make your move manually on the right half (leaving ~`12 mm` gap between pieces), move your hand clear, and press **`[ENTER]`** for the robot's turn.
    - Type **`q`** + `[ENTER]` to exit and close TCP communication (`Comm_Close`).
 
 ### Key Configuration Parameters (`source/config/createConfig.m`)
 - `cfg.robotIP` / `cfg.robotPort`: Fanuc controller IP and port (`'192.168.0.230'`, `4900`).
 - `cfg.gripperAngleOffsetDeg`: change from `0.0` to `90.0` if the gripper jaws close across the domino length (`60 mm`) instead of its width (`30 mm`).
-- `cfg.initialPiece` / `cfg.initialBoardPosMM`: first piece and `[X, Y]` placement position (`[5, 5]` at `[776.395, 226.375]`).
+- `cfg.initialPiece` / `cfg.initialBoardPosMM`: first piece and `[X, Y]` placement position (`[4, 2]` at `[710.0, 226.375]`).
+- `cfg.splitFraction` / `cfg.dockingGapMM`: bank/board horizontal split (`0.44`) and physical gap between docked dominoes (`12.0 mm`).
 - `cfg.zSafe` / `cfg.zPick` / `cfg.zPlace`: safe travel height (`~200 mm`), pick height, and release height (loaded automatically from `calibration/table_homography.mat`).

@@ -28,14 +28,15 @@ function cfg = createConfig(tableData)
     cfg.gripperPauseSec    = 0.6;
     cfg.moveTimeoutSec     = 120.0;     % Supports low Teach Pendant overrides (e.g. 10-15%)
     cfg.arrivalTolMM       = 4.0;       % Cartesian XYZ arrival tolerance via Get_Cart_Abs
+    cfg.grabArrivalTolMM   = 1.5;       % Stricter XYZ tolerance before closing/opening the gripper
     cfg.arrivalAngleTolDeg = 3.0;       % Orientation R arrival tolerance (deg)
     cfg.jointTolDeg        = 1.5;       % Joint-space arrival tolerance via Get_Joints (deg)
     cfg.retractCartXYZ     = [400.0, 0.0, max(cfg.zSafe + 35.0, 245.0)];
 
     % Initial piece & start pose (horizontal in image = aligned with robot Y axis)
-    cfg.initialPiece      = [5, 5];
-    cfg.initialBoardPosMM = [776.395, 226.375]; % [X, Y] in mm (Z uses calibrated cfg.zPlace)
-    cfg.boardAxisAngleDeg = 90.0;               % 90 deg = along robot Y axis
+    cfg.initialPiece      = [4, 2];
+    cfg.initialBoardPosMM = [710.0, 226.375]; % [X, Y] in mm (Z uses calibrated cfg.zPlace)
+    cfg.boardAxisAngleDeg = 90.0;             % 90 deg = along robot Y axis
 
     % Domino geometry & vision thresholds
     cfg.dominoLengthMM  = 60.0;
@@ -47,8 +48,9 @@ function cfg = createConfig(tableData)
     cfg.minPipValue     = 1;
     cfg.maxPipValue     = 5;
     cfg.minBlobAreaPx   = 400;
-    cfg.dockingGapMM    = 4.0;          % Physical/visual gap between docked pieces
+    cfg.dockingGapMM    = 12.0;         % Physical/visual gap between docked pieces (absorbs placement errors)
     cfg.linkThresholdMM = 52.0;         % Max distance between connected half-domino centers
+    cfg.splitFraction   = 0.44;         % Dividing line as fraction of image width (lower = larger board side)
     cfg.borderMarginPx  = 15;           % Pixel safety margin inside right half
     cfg.showVisionDebug = false;
 end
@@ -63,4 +65,3 @@ function val = getFieldOrDefault(s, fieldNames, defaultVal)
     end
     val = defaultVal;
 end
-
