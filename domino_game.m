@@ -61,6 +61,7 @@ function domino_game()
     fprintf('======================================================\n\n');
 
     hFig = [];
+    gameStarted = false;   % true once a piece has been seen on / placed on the board
 
     while true
         commandwindow;
@@ -73,7 +74,7 @@ function domino_game()
         % 3.1 Capture undistorted frame and split horizontally in X
         img = captureCalibratedImage(cameraParams, cfg);
         [imgH, imgW, ~] = size(img);
-        midX = floor(imgW / 2);
+        midX = floor(cfg.splitFraction * imgW);   % dividing line (bank | board)
 
         imgLeft  = img(:, 1:midX, :);
         imgRight = img(:, midX+1:end, :);
@@ -102,6 +103,31 @@ function domino_game()
                                        openEnds, [], cfg);
             fprintf('[WARNING] No available pieces detected on the left half. Press [ENTER] to retry or "q" to quit.\n\n');
             continue;
+        end
+
+        % 3.2b Consistency guards: never (re)start the game by accident
+        if ~isempty(openEnds)
+            gameStarted = true;
+        end
+        if isempty(openEnds)
+            if gameStarted
+                fprintf(['[STOP] The board was in play but is now detected as empty []. ' ...
+                         'Cannot continue safely (pieces not detected or removed). ' ...
+                         'Check lighting/camera and restart the game.\n\n']);
+                hFig = updateVisualization(hFig, img, midX, leftDominoes, rightDominoes, ...
+                                           openEnds, [], cfg);
+                break;
+            end
+            hasInitial = any((availablePieces.ValueA == cfg.initialPiece(1) & availablePieces.ValueB == cfg.initialPiece(2)) | ...
+                             (availablePieces.ValueA == cfg.initialPiece(2) & availablePieces.ValueB == cfg.initialPiece(1)));
+            if ~hasInitial
+                fprintf(['[STOP] Empty board and the initial piece [%d|%d] is not on the bank. ' ...
+                         'The robot cannot start the game. Put the piece on the left half and restart.\n\n'], ...
+                        cfg.initialPiece(1), cfg.initialPiece(2));
+                hFig = updateVisualization(hFig, img, midX, leftDominoes, rightDominoes, ...
+                                           openEnds, [], cfg);
+                break;
+            end
         end
 
         % 3.3 Robot decision and placement planning
@@ -139,8 +165,10 @@ function domino_game()
         % 3.4 Execute Pick & Place with fanuctoolbox
         if ~cfg.simulationMode
             executePickAndPlaceFanuc(robCOMM, movePlan, retract, cfg);
+            gameStarted = true;
         else
             fprintf('[SIMULATION MODE] Pick & Place simulated successfully.\n');
+            gameStarted = true;
         end
         fprintf('------------------------------------------------------\n\n');
     end

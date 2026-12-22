@@ -1,7 +1,7 @@
 function [movePlan, hasValidMove, hasMatchingValue] = selectAndPlanMove( ...
     piecesTable, openEnds, endsInfo, rightDominoes, imgSize, midX, tform, robCOMM, cfg)
 % SELECTANDPLANMOVE Plans the robot move strictly in a horizontal line along the robot Y axis:
-%   - Empty board []: picks [5|5] (or random fallback) and places at [776.395, 226.375] at 90 deg.
+%   - Empty board []: picks cfg.initialPiece (no random fallback) and places it at cfg.initialBoardPosMM at 90 deg.
 %   - Non-empty board: filters pieces matching openEnds, chooses randomly among valid
 %     candidates, and docks in-line along +Y or -Y with matching values adjacent.
 
@@ -9,7 +9,7 @@ function [movePlan, hasValidMove, hasMatchingValue] = selectAndPlanMove( ...
     hasValidMove = false;
     hasMatchingValue = false;
 
-    %% Case 1: Empty board -> pick [5|5] and place at initial pose along Y
+    %% Case 1: Empty board -> pick cfg.initialPiece and place at initial pose along Y
     if isempty(openEnds)
         hasMatchingValue = true;
         v1 = cfg.initialPiece(1);
@@ -18,15 +18,14 @@ function [movePlan, hasValidMove, hasMatchingValue] = selectAndPlanMove( ...
         initIdx = find((piecesTable.ValueA == v1 & piecesTable.ValueB == v2) | ...
                        (piecesTable.ValueA == v2 & piecesTable.ValueB == v1));
 
-        allRandom = randperm(height(piecesTable));
-        if ~isempty(initIdx)
-            initIdx = initIdx(randperm(numel(initIdx)));
-            remaining = setdiff(allRandom, initIdx, 'stable');
-            pieceOrder = [initIdx(:)', remaining(:)'];
-        else
-            fprintf('[WARNING] Initial piece [%d|%d] not found on the left half; picking a random available piece.\n', v1, v2);
-            pieceOrder = allRandom;
+        if isempty(initIdx)
+            % The game must start with the initial piece; never fall back to a random one.
+            fprintf('[ROBOT] Initial piece [%d|%d] not found on the left half: cannot start.\n', v1, v2);
+            hasMatchingValue = false;
+            return;
         end
+        pieceOrder = initIdx(randperm(numel(initIdx)));
+        pieceOrder = pieceOrder(:)';
 
         X_place = cfg.initialBoardPosMM(1);
         Y_place = cfg.initialBoardPosMM(2);

@@ -14,8 +14,8 @@ function executePickAndPlaceFanuc(robCOMM, movePlan, retract, cfg)
     pause(cfg.gripperPauseSec);
 
     moveCartAbsSafe(robCOMM, movePlan.X_pick, movePlan.Y_pick, cfg.zSafe, W, P, movePlan.R_pick, cfg.travelSpeed,   cfg);
-    moveCartAbsSafe(robCOMM, movePlan.X_pick, movePlan.Y_pick, cfg.zPick, W, P, movePlan.R_pick, cfg.approachSpeed, cfg);
-    pause(0.2);
+    moveCartAbsSafe(robCOMM, movePlan.X_pick, movePlan.Y_pick, cfg.zPick, W, P, movePlan.R_pick, cfg.approachSpeed, cfg, cfg.grabArrivalTolMM);
+    pause(0.3);   % let the arm settle before closing the gripper
 
     Gripper_Close(robCOMM, 1);
     pause(cfg.gripperPauseSec);
@@ -30,8 +30,8 @@ function executePickAndPlaceFanuc(robCOMM, movePlan, retract, cfg)
     end
 
     moveCartAbsSafe(robCOMM, movePlan.X_place, movePlan.Y_place, cfg.zSafe,  W, P, movePlan.R_place, cfg.travelSpeed,   cfg);
-    moveCartAbsSafe(robCOMM, movePlan.X_place, movePlan.Y_place, cfg.zPlace, W, P, movePlan.R_place, cfg.approachSpeed, cfg);
-    pause(0.2);
+    moveCartAbsSafe(robCOMM, movePlan.X_place, movePlan.Y_place, cfg.zPlace, W, P, movePlan.R_place, cfg.approachSpeed, cfg, cfg.grabArrivalTolMM);
+    pause(0.3);
 
     Gripper_Open(robCOMM, 1);
     pause(cfg.gripperPauseSec);
