@@ -1,35 +1,56 @@
 %% test_pixel_to_mm.m
-% Quick sanity test with the real camera: detects the first domino of the bank and prints
-% its robot (X, Y) with and without the height correction (the domino top is 30 mm plus the
-% support level above the calibration plane). Use it to compare against a position touched with the gripper.
+% Quick sanity test: detects the first domino centroid and converts pixels -> robot (X, Y) mm.
 
 clear; clc; close all;
 
 repoDir = fileparts(fileparts(mfilename('fullpath')));
-addpath(genpath(fullfile(repoDir, 'src')));
+if isempty(repoDir), repoDir = pwd; end
+load(fullfile(repoDir, 'calibration', 'table_homography.mat'));
 
-[cameraParams, tform, tableData] = load_calibrations(repoDir);
-cfg = create_config(tableData);
-planes = build_planes(tform, cameraParams, cfg);
+% 1. Capture image and remove lens distortion
+if ispc
+    vid = videoinput('winvideo', 1, 'YUY2_640x480');
+    set(vid, 'ReturnedColorspace', 'rgb');
+    img = getsnapshot(vid);
+    delete(vid);
+else
+    cams = webcamlist;
+    idxUSB = find(~contains(cams, 'FaceTime', 'IgnoreCase', true), 1);
+    cam = webcam(cams{idxUSB});
+    pause(0.5);
+    img = snapshot(cam);
+    clear cam;
+end
+imgUndistorted = undistortImage(img, cameraParams);
 
-cam = camera_open(cameraParams.ImageSize);
-img = camera_snapshot(cam, cameraParams);
-camera_close(cam);
+% 2. Segment white domino top face
+gray = rgb2gray(imgUndistorted);
+bwSolid = imfill(gray > 150, 'holes');
+props = regionprops(bwSolid, 'Centroid', 'Orientation', 'Area', 'MajorAxisLength', 'MinorAxisLength');
 
-dominoes = detect_dominoes(img(:, 1:floor(size(img, 2) / 2), :), 0, planes.bank, cfg);
-if isempty(dominoes)
-    error('No domino detected in the left half of the image!');
+% Filter blobs with domino aspect ratio (~2:1)
+valid = false(size(props));
+for k = 1:numel(props)
+    ratio = props(k).MajorAxisLength / max(props(k).MinorAxisLength, 1);
+    if props(k).Area > 200 && props(k).Area < 3000 && ratio > 1.4 && ratio < 2.6
+        valid(k) = true;
+    end
+end
+props = props(valid);
+
+if isempty(props)
+    error('No domino detected in image!');
 end
 
-d = dominoes(1);
-tableXY = px2mm(planes.table, d.center_px);
-fprintf('Domino [%d|%d] centre pixel (%.1f, %.1f), support level +%.0f mm\n', d.num1, d.num2, d.center_px(1), d.center_px(2), d.levelMM);
-fprintf('  Top-face plane (used by the game): X = %.2f, Y = %.2f mm\n', d.center_mm(1), d.center_mm(2));
-fprintf('  Table plane (no height correction): X = %.2f, Y = %.2f mm\n', tableXY(1), tableXY(2));
-fprintf('  Difference: %.2f mm | angle %.1f deg\n', norm(d.center_mm - tableXY), d.angle_mm);
+% 3. Convert first domino centroid (u, v) to robot world (X, Y) mm
+u = props(1).Centroid(1);
+v = props(1).Centroid(2);
+imgAngle = props(1).Orientation;
+[X_target, Y_target] = transformPointsForward(tform, u, v);
 
 figure('Name', 'Pixel-to-mm Test');
-imshow(img); hold on;
-plot(d.center_px(1), d.center_px(2), 'g+', 'MarkerSize', 15, 'LineWidth', 2);
-title(sprintf('Target -> X: %.1f mm | Y: %.1f mm | Angle: %.1f deg', ...
-              d.center_mm(1), d.center_mm(2), d.angle_mm));
+imshow(imgUndistorted); hold on;
+plot(u, v, 'g+', 'MarkerSize', 15, 'LineWidth', 2);
+title(sprintf('Target -> X: %.1f mm | Y: %.1f mm | Img Angle: %.1f deg', X_target, Y_target, imgAngle));
+
+fprintf('Domino #1 -> Robot: X = %.2f mm, Y = %.2f mm, Img Angle = %.1f deg\n', X_target, Y_target, imgAngle);
