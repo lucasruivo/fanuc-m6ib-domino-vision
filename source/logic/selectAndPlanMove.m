@@ -1,15 +1,12 @@
 function [movePlan, hasValidMove, hasMatchingValue] = selectAndPlanMove( ...
     piecesTable, openEnds, endsInfo, rightDominoes, imgSize, midX, tform, robCOMM, cfg)
-% SELECTANDPLANMOVE Plans the robot move strictly in a horizontal line along the robot Y axis:
-%   - Empty board []: picks cfg.initialPiece (no random fallback) and places it at cfg.initialBoardPosMM at 90 deg.
-%   - Non-empty board: filters pieces matching openEnds, chooses randomly among valid
-%     candidates, and docks in-line along +Y or -Y with matching values adjacent.
+% Selects a valid piece from the bank and computes pick/place poses along the board Y axis.
 
     movePlan = [];
     hasValidMove = false;
     hasMatchingValue = false;
 
-    %% Case 1: Empty board -> pick cfg.initialPiece and place at initial pose along Y
+    %% Empty board: place initial piece
     if isempty(openEnds)
         hasMatchingValue = true;
         v1 = cfg.initialPiece(1);
@@ -19,7 +16,6 @@ function [movePlan, hasValidMove, hasMatchingValue] = selectAndPlanMove( ...
                        (piecesTable.ValueA == v2 & piecesTable.ValueB == v1));
 
         if isempty(initIdx)
-            % The game must start with the initial piece; never fall back to a random one.
             fprintf('[ROBOT] Initial piece [%d|%d] not found on the left half: cannot start.\n', v1, v2);
             hasMatchingValue = false;
             return;
@@ -29,7 +25,7 @@ function [movePlan, hasValidMove, hasMatchingValue] = selectAndPlanMove( ...
 
         X_place = cfg.initialBoardPosMM(1);
         Y_place = cfg.initialBoardPosMM(2);
-        anglePlace = cfg.boardAxisAngleDeg; % 90 deg = along robot Y axis
+        anglePlace = cfg.boardAxisAngleDeg;
         targetPx = transformPointsInverse(tform, [X_place, Y_place]);
 
         for idx = pieceOrder
@@ -48,7 +44,7 @@ function [movePlan, hasValidMove, hasMatchingValue] = selectAndPlanMove( ...
         return;
     end
 
-    %% Case 2: Board has pieces -> filter compatible pieces and dock strictly along Y
+    %% Non-empty board: match open ends along Y
     p1 = openEnds(1);
     p2 = openEnds(2);
 
@@ -87,7 +83,7 @@ function [movePlan, hasValidMove, hasMatchingValue] = selectAndPlanMove( ...
 
         [X_pick, Y_pick] = pixelToTable(piece.X_px, piece.Y_px, tform);
 
-        % Strictly horizontal straight-line docking along robot Y (+Y or -Y)
+        % Dock along +Y or -Y
         signY = 1.0;
         if endInfo.out_dir_mm(2) < 0
             signY = -1.0;
@@ -98,13 +94,12 @@ function [movePlan, hasValidMove, hasMatchingValue] = selectAndPlanMove( ...
                            (cfg.dominoWidthMM + cfg.dockingGapMM) * placeDir;
         newCenterMM = dockHalfCenterMM + (cfg.dominoLengthMM / 4) * placeDir;
 
-        % Orient domino to +90 or -90 deg so the matching number faces the open end
+        % Orient matching half toward the open end
         if piece.ValueA == endInfo.value && piece.ValueB ~= endInfo.value
             anglePlace = atan2d(placeDir(2), placeDir(1));
         elseif piece.ValueB == endInfo.value && piece.ValueA ~= endInfo.value
             anglePlace = atan2d(-placeDir(2), -placeDir(1));
         else
-            % Matching double: also placed horizontally in-line
             anglePlace = atan2d(placeDir(2), placeDir(1));
         end
 
@@ -157,7 +152,7 @@ function movePlan = buildMovePlanStruct(piece, targetEnd, X_pick, Y_pick, R_pick
 end
 
 function ok = isInsideRightZone(centerMM, angleDeg, imgSize, midX, tform, cfg)
-% Verifies that all 4 corners of the target domino stay inside the right half with margin.
+% Checks if all 4 corners stay within the board area.
     imgH = imgSize(1);
     imgW = imgSize(2);
 
@@ -181,7 +176,7 @@ function ok = isInsideRightZone(centerMM, angleDeg, imgSize, midX, tform, cfg)
 end
 
 function collides = hasOverlap(newCenterMM, rightDominoes, endDomIdx, cfg)
-% Ensures safe clearance between the new piece and existing pieces on the board.
+% Checks collision against existing board pieces.
     collides = false;
     if isempty(rightDominoes)
         return;
@@ -204,8 +199,7 @@ function collides = hasOverlap(newCenterMM, rightDominoes, endDomIdx, cfg)
 end
 
 function [R_pick, R_place, useWaypointRBase] = computeGripperAngles(pickWorldAngle, placeWorldAngle, cfg)
-% Chooses between 0-deg and 180-deg symmetric grip orientations to minimize cumulative
-% J6 wrist twist (d1 + d2) during MOVL so pneumatic hoses never over-twist.
+% Picks 0 or 180 deg grip symmetry to minimize J6 wrist rotation.
     R1_a = wrapAngle180(cfg.rBase + pickWorldAngle  + cfg.gripperAngleOffsetDeg);
     R2_a = wrapAngle180(cfg.rBase + placeWorldAngle + cfg.gripperAngleOffsetDeg);
 
@@ -230,12 +224,12 @@ function [R_pick, R_place, useWaypointRBase] = computeGripperAngles(pickWorldAng
         cumTwist = abs(d1_b + d2_b);
     end
 
-    % Insert mid-flight R_base reset at Z_safe if direct MOVL would twist > 170 deg
+    % Use intermediate R_base waypoint for large rotations
     useWaypointRBase = (cumTwist > 170.0);
 end
 
 function ok = checkPickPlaceReach(robCOMM, X_pick, Y_pick, R_pick, X_place, Y_place, R_place, cfg)
-% Queries the Fanuc controller via Check_Pos to verify reachability of pick & place poses.
+% Verifies pick and place reachability via Check_Pos.
     if cfg.simulationMode || isempty(robCOMM)
         ok = true;
         return;

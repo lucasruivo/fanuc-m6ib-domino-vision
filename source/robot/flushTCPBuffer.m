@@ -1,5 +1,5 @@
 function flushTCPBuffer(robCOMM)
-% FLUSHTCPBUFFER Drains any unread bytes from the RobCOMM TCP client buffer.
+% Clears unread bytes from the RobCOMM TCP buffer.
     if isstruct(robCOMM) && isfield(robCOMM, 'handle') && ...
        ~isempty(robCOMM.handle) && isvalid(robCOMM.handle) && ...
        robCOMM.handle.NumBytesAvailable > 0

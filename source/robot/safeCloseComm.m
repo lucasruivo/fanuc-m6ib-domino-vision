@@ -1,5 +1,5 @@
 function safeCloseComm(robCOMM)
-% SAFECLOSECOMM Safely closes the Fanuc TCP/IP connection (used by onCleanup).
+% Safely closes the RobCOMM TCP connection.
     try
         if isstruct(robCOMM) && isfield(robCOMM, 'handle') && ...
            ~isempty(robCOMM.handle) && isvalid(robCOMM.handle)

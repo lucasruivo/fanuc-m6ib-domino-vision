@@ -1,7 +1,5 @@
 function moveJointsSafe(robCOMM, j, cfg)
-% MOVEJOINTSSAFE Flushes stale TCP bytes, executes 10-arg Mov_Joints, waits for controller
-% acknowledgment, and blocks until Get_Joints confirms all 6 joints physically reached j
-% and stopped moving (handles asynchronous RobCOMM replies such as 'Moving...1').
+% Executes a joint move and waits until target angles are reached.
     flushTCPBuffer(robCOMM);
     Mov_Joints(robCOMM, j(1), j(2), j(3), j(4), j(5), j(6), 0, cfg.jointSpeed, 1);
     ok = WaitForFanucToStop(robCOMM, cfg.moveTimeoutSec);
@@ -13,7 +11,7 @@ function moveJointsSafe(robCOMM, j, cfg)
 end
 
 function confirmJointsArrival(robCOMM, targetJ, cfg)
-% Polls Get_Joints up to cfg.moveTimeoutSec until all 6 joints reach targetJ and settle.
+% Polls Get_Joints until all joints settle within tolerance.
     t0 = tic;
     lastLog = -2.0;
     prevJ = [];

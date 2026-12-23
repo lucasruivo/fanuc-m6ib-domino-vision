@@ -1,6 +1,4 @@
-%% detect_table_corners.m
-% Step 2: Captures an undistorted image of the flat checkerboard on the table,
-% detects the 4 outer interior corners (P1..P4), and saves them for homography computation.
+% Detects the 4 outer checkerboard corners (P1..P4) for table calibration.
 
 clear; clc; close all;
 
@@ -8,7 +6,7 @@ calibDir = fileparts(mfilename('fullpath'));
 if isempty(calibDir), calibDir = pwd; end
 load(fullfile(calibDir, 'camera_calib.mat'), 'cameraParams');
 
-% 1. Capture frame and remove lens distortion
+% Capture undistorted frame
 if ispc
     vid = videoinput('winvideo', 1, 'YUY2_640x480');
     set(vid, 'ReturnedColorspace', 'rgb');
@@ -24,7 +22,7 @@ else
 end
 imgUndistorted = undistortImage(img, cameraParams);
 
-% 2. Automatically detect all inner checkerboard corners
+% Detect checkerboard corners
 [imagePoints, boardSize] = detectCheckerboardPoints(imgUndistorted);
 if isempty(imagePoints)
     error('Checkerboard not detected! Check lighting and ensure all squares are visible.');
@@ -35,7 +33,7 @@ nRows = boardSize(1) - 1;
 cornerIdx = [1, nRows, numPts - nRows + 1, numPts];
 ptsImage = imagePoints(cornerIdx, :);
 
-% 3. Display the 4 extreme corners numbered P1 to P4
+% Display corners P1..P4
 figure('Name', 'Table Calibration Points');
 imshow(imgUndistorted); hold on;
 plot(imagePoints(:, 1), imagePoints(:, 2), 'g.', 'MarkerSize', 10);

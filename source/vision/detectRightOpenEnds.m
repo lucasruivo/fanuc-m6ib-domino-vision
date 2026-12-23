@@ -1,7 +1,5 @@
 function [openEnds, endsInfo, rightDominoes] = detectRightOpenEnds(imgRight, offsetX, tform, cfg)
-% DETECTRIGHTOPENENDS Analyzes the horizontal chain on the right half and returns:
-%   - openEnds: [end1, end2] or [] if the board is empty
-%   - endsInfo: 2-element struct array with value, half_center_mm, out_dir_mm, half_center_px
+% Finds the two open ends of the domino chain on the board (right half).
     rightDominoes = detectDominoesInRegion(imgRight, offsetX, tform, cfg);
     n = numel(rightDominoes);
 
@@ -22,7 +20,7 @@ function [openEnds, endsInfo, rightDominoes] = detectRightOpenEnds(imgRight, off
         return;
     end
 
-    % Build candidate links between half-dominoes of distinct pieces
+    % Candidate links between adjacent domino halves
     edges = struct('i', {}, 'j', {}, 'a', {}, 'b', {}, 'dist', {});
     for i = 1:(n - 1)
         ci = {rightDominoes(i).center1_mm, rightDominoes(i).center2_mm};
@@ -52,7 +50,7 @@ function [openEnds, endsInfo, rightDominoes] = detectRightOpenEnds(imgRight, off
         end
     end
 
-    % Sort ascending by distance and build a linear spanning path (degree <= 2)
+    % Connect closest halves into a linear chain (max degree 2)
     if ~isempty(edges)
         [~, order] = sort([edges.dist]);
         edges = edges(order);
@@ -88,7 +86,7 @@ function [openEnds, endsInfo, rightDominoes] = detectRightOpenEnds(imgRight, off
         linkedHalf(e.j) = e.b;
     end
 
-    % Select the largest connected component
+    % Largest connected chain
     uniqueComps = unique(compId);
     bestComp = uniqueComps(1);
     bestSize = 0;

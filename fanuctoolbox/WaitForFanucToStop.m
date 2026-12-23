@@ -19,11 +19,11 @@ while toc(t0) < timeoutSec
             showedMoving = true;
         end
 
-        % Controller terminates the final completion reply ('1', 'OK', or 'NOK') with LF (\n)
+        % Final reply ends with LF
         if contains(buffer, newline)
             cleaned = strtrim(erase(buffer, 'Moving...'));
             if isempty(cleaned)
-                % Received only 'Moving...\n'; keep waiting for the final '1' / 'OK'
+                % Ignore intermediate 'Moving...' line
                 buffer = '';
                 continue;
             end
@@ -38,7 +38,7 @@ while toc(t0) < timeoutSec
                 ok = true;
                 return;
             else
-                % Intermediate informational line; clear and keep waiting for final ACK
+                % Wait for final reply
                 buffer = '';
             end
         end

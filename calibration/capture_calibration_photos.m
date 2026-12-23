@@ -1,5 +1,4 @@
-%% capture_calibration_photos.m
-% Step 1: Captures checkerboard photos for intrinsic camera calibration (Camera Calibrator app).
+% Captures checkerboard images for intrinsic camera calibration.
 
 clear; clc; close all;
 

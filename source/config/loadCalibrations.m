@@ -1,5 +1,5 @@
 function [cameraParams, tform, tableData] = loadCalibrations(repoDir)
-% LOADCALIBRATIONS Loads calibration/camera_calib.mat and calibration/table_homography.mat.
+% Loads camera intrinsics and table homography.
     camPath   = fullfile(repoDir, 'calibration', 'camera_calib.mat');
     tablePath = fullfile(repoDir, 'calibration', 'table_homography.mat');
 

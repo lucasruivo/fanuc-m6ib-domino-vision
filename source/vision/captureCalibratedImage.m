@@ -1,5 +1,5 @@
 function img = captureCalibratedImage(cameraParams, ~)
-% CAPTURECALIBRATEDIMAGE Captures a frame from the external USB camera and removes lens distortion.
+% Captures an undistorted frame from the USB camera.
     if ispc
         vid = videoinput('winvideo', 1, 'YUY2_640x480');
         set(vid, 'ReturnedColorspace', 'rgb');
@@ -11,7 +11,7 @@ function img = captureCalibratedImage(cameraParams, ~)
         camName = cams{idxUSB};
         cam = webcam(camName);
         pause(0.5);
-        % Discard initial warmup frames for exposure stability
+        % Discard warmup frames
         for k = 1:3
             imgRaw = snapshot(cam); %#ok<NASGU>
         end

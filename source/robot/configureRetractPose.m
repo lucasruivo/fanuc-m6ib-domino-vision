@@ -1,8 +1,7 @@
 function retract = configureRetractPose(robCOMM, jInit, posInit, tform, cameraParams, cfg)
-% CONFIGURERETRACTPOSE Sets up a high-Z retract pose outside the camera FOV and stores j6Neutral.
+% Computes a safe retract pose outside the camera view.
     j6Neutral = wrapAngle180(jInit(6));
-    % Keep the ORIGINAL wrist orientation (R of the start pose) in the retract pose; using
-    % cfg.rBase here made the arm come back "straight" and then spin J6 to j6Neutral.
+    % Keep initial R orientation for retract
     rHome = cfg.rBase;
     if size(posInit, 1) >= 2
         rHome = posInit(2, 3);
@@ -12,7 +11,7 @@ function retract = configureRetractPose(robCOMM, jInit, posInit, tform, cameraPa
                      'j6Neutral', j6Neutral, ...
                      'cart', [cfg.retractCartXYZ, cfg.wVertical, cfg.pVertical, rHome]);
 
-    % Lift purely vertically first if starting below Z_safe
+    % Lift to Z_safe if starting low
     if posInit(1, 3) < cfg.zSafe - 2.0
         moveCartAbsSafe(robCOMM, posInit(1, 1), posInit(1, 2), cfg.zSafe, ...
                         posInit(2, 1), posInit(2, 2), posInit(2, 3), cfg.approachSpeed, cfg);

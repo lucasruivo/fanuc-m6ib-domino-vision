@@ -1,5 +1,4 @@
-%% test_pixel_to_mm.m
-% Quick sanity test: detects the first domino centroid and converts pixels -> robot (X, Y) mm.
+% Tests pixel-to-mm conversion on a single detected domino.
 
 clear; clc; close all;
 
@@ -7,7 +6,7 @@ repoDir = fileparts(fileparts(mfilename('fullpath')));
 if isempty(repoDir), repoDir = pwd; end
 load(fullfile(repoDir, 'calibration', 'table_homography.mat'));
 
-% 1. Capture image and remove lens distortion
+% Capture undistorted frame
 if ispc
     vid = videoinput('winvideo', 1, 'YUY2_640x480');
     set(vid, 'ReturnedColorspace', 'rgb');
@@ -23,12 +22,12 @@ else
 end
 imgUndistorted = undistortImage(img, cameraParams);
 
-% 2. Segment white domino top face
+% Segment domino
 gray = rgb2gray(imgUndistorted);
 bwSolid = imfill(gray > 150, 'holes');
 props = regionprops(bwSolid, 'Centroid', 'Orientation', 'Area', 'MajorAxisLength', 'MinorAxisLength');
 
-% Filter blobs with domino aspect ratio (~2:1)
+% Filter by area and aspect ratio
 valid = false(size(props));
 for k = 1:numel(props)
     ratio = props(k).MajorAxisLength / max(props(k).MinorAxisLength, 1);
@@ -42,7 +41,7 @@ if isempty(props)
     error('No domino detected in image!');
 end
 
-% 3. Convert first domino centroid (u, v) to robot world (X, Y) mm
+% Convert centroid to robot coordinates (mm)
 u = props(1).Centroid(1);
 v = props(1).Centroid(2);
 imgAngle = props(1).Orientation;

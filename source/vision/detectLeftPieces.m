@@ -1,6 +1,5 @@
 function [piecesTable, dominoes] = detectLeftPieces(imgLeft, offsetX, tform, cfg)
-% DETECTLEFTPIECES Detects all available dominoes on the left half and returns a table:
-%   ID, ValueA, ValueB, X_px, Y_px, Angle
+% Detects available dominoes in the bank (left half).
     dominoes = detectDominoesInRegion(imgLeft, offsetX, tform, cfg);
 
     if isempty(dominoes)

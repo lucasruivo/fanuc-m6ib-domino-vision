@@ -1,8 +1,5 @@
 function moveCartAbsSafe(robCOMM, x, y, z, w, p, r, vel, cfg, tolMM)
-% MOVECARTABSSAFE Flushes stale TCP bytes, executes 16-arg Mov_Cart_Abs, waits for controller
-% acknowledgment, and blocks until Get_Cart_Abs confirms the robot physically reached (X,Y,Z,R)
-% and stopped moving (handles asynchronous RobCOMM replies such as 'Moving...1').
-%   tolMM (optional): XYZ arrival tolerance in mm; defaults to cfg.arrivalTolMM.
+% Executes an absolute Cartesian move and waits until target pose is reached.
     if nargin < 10 || isempty(tolMM)
         tolMM = cfg.arrivalTolMM;
     end
@@ -18,8 +15,7 @@ function moveCartAbsSafe(robCOMM, x, y, z, w, p, r, vel, cfg, tolMM)
 end
 
 function confirmCartesianArrival(robCOMM, targetXYZ, targetR, tolMM, cfg)
-% Polls Get_Cart_Abs up to cfg.moveTimeoutSec until the TCP physically reaches targetXYZ
-% (within tolMM) and targetR (within cfg.arrivalAngleTolDeg) and settles stationary.
+% Polls Get_Cart_Abs until TCP settles within position and angle tolerances.
     t0 = tic;
     lastLog = -2.0;
     prevXYZ = [];

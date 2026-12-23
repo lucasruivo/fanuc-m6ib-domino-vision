@@ -1,5 +1,5 @@
 function hFig = updateVisualization(hFig, img, midX, leftDominoes, rightDominoes, openEnds, movePlan, cfg)
-% UPDATEVISUALIZATION Updates the debug figure showing left bank, right board, and target move.
+% Renders detected pieces, board state, and planned move.
     if isempty(hFig) || ~ishandle(hFig)
         hFig = figure('Name', 'Fanuc Domino Game - Vision', 'NumberTitle', 'off');
     end
@@ -14,7 +14,7 @@ function hFig = updateVisualization(hFig, img, midX, leftDominoes, rightDominoes
     text(midX + midX / 2, 22, 'RIGHT: Assembly Board', 'Color', 'c', ...
          'FontWeight', 'bold', 'BackgroundColor', 'k', 'HorizontalAlignment', 'center');
 
-    % Draw available pieces (left half)
+    % Bank pieces
     for i = 1:numel(leftDominoes)
         d = leftDominoes(i);
         color = 'y';
@@ -29,7 +29,7 @@ function hFig = updateVisualization(hFig, img, midX, leftDominoes, rightDominoes
              'FontWeight', 'bold', 'BackgroundColor', 'b', 'HorizontalAlignment', 'center');
     end
 
-    % Draw current assembly (right half)
+    % Board pieces
     for i = 1:numel(rightDominoes)
         d = rightDominoes(i);
         plot([d.center1_px(1), d.center2_px(1)], [d.center1_px(2), d.center2_px(2)], ...
@@ -40,7 +40,7 @@ function hFig = updateVisualization(hFig, img, midX, leftDominoes, rightDominoes
              'FontWeight', 'bold', 'BackgroundColor', 'b', 'HorizontalAlignment', 'center');
     end
 
-    % Draw planned target placement
+    % Planned placement
     if ~isempty(movePlan)
         plot(movePlan.targetPx(1), movePlan.targetPx(2), 'g+', 'MarkerSize', 14, 'LineWidth', 2);
         plot([movePlan.c1Px(1), movePlan.c2Px(1)], [movePlan.c1Px(2), movePlan.c2Px(2)], ...

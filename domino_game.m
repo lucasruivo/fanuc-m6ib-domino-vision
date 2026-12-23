@@ -1,11 +1,5 @@
 function domino_game()
-% DOMINO_GAME Entry point for the interactive Fanuc M-6iB domino game (single-layer version).
-%   Orchestrates calibration loading, vision detection, move planning, and Fanuc Pick & Place
-%   using modular functions located in source/ and fanuctoolbox/.
-%
-%   Horizontal image split (X axis):
-%     - Left half:  Available pieces (piece bank)
-%     - Right half: Assembly board (horizontal chain along robot Y axis)
+% Interactive Fanuc M-6iB domino game (left half: piece bank, right half: board).
 
     clc;
     close all;
@@ -14,11 +8,11 @@ function domino_game()
     addpath(genpath(fullfile(repoDir, 'source')));
     addpath(fullfile(repoDir, 'fanuctoolbox'));
 
-    %% 1. Load calibration files and configuration
+    %% 1. Load calibration and config
     [cameraParams, tform, tableData] = loadCalibrations(repoDir);
     cfg = createConfig(tableData);
 
-    %% 2. Connect to Fanuc and run mandatory initial joint move
+    %% 2. Connect to Fanuc
     robCOMM = [];
     cleanupObj = []; %#ok<NASGU>
     retract = struct('useJoints', false, ...
@@ -38,22 +32,22 @@ function domino_game()
                   'Failed to read initial joints or Cartesian pose from the Fanuc controller.');
         end
 
-        % Neutral untwisted J6 within [-180, +180] deg to protect pneumatic air hoses
+        % Keep J6 within [-180, 180] deg
         j6Neutral = wrapAngle180(jInit(6));
         jStart = jInit;
         jStart(6) = j6Neutral;
 
-        % Mandatory in RobCOMM: execute a Joint move first before Cartesian moves
+        % RobCOMM requires a joint move before Cartesian moves
         moveJointsSafe(robCOMM, jStart, cfg);
 
-        % Lift vertically if needed and park outside the camera FOV with neutral J6
+        % Move out of camera view
         retract = configureRetractPose(robCOMM, jStart, posInit, tform, cameraParams, cfg);
         retractOutOfView(robCOMM, retract, cfg);
     else
         fprintf('[SIMULATION MODE] Running without physical Fanuc connection.\n');
     end
 
-    %% 3. Main turn loop
+    %% 3. Main loop
     fprintf('\n======================================================\n');
     fprintf('                FANUC DOMINO GAME                     \n');
     fprintf('  Left Half:  Available pieces (bank)                 \n');
@@ -61,7 +55,7 @@ function domino_game()
     fprintf('======================================================\n\n');
 
     hFig = [];
-    gameStarted = false;   % true once a piece has been seen on / placed on the board
+    gameStarted = false;
 
     while true
         commandwindow;
@@ -71,15 +65,15 @@ function domino_game()
             break;
         end
 
-        % 3.1 Capture undistorted frame and split horizontally in X
+        % Capture frame and split bank / board
         img = captureCalibratedImage(cameraParams, cfg);
         [imgH, imgW, ~] = size(img);
-        midX = floor(cfg.splitFraction * imgW);   % dividing line (bank | board)
+        midX = floor(cfg.splitFraction * imgW);
 
         imgLeft  = img(:, 1:midX, :);
         imgRight = img(:, midX+1:end, :);
 
-        % 3.2 Computer vision on both halves
+        % Detect pieces on both sides
         [availablePieces, leftDominoes] = detectLeftPieces(imgLeft, 0, tform, cfg);
         [openEnds, endsInfo, rightDominoes] = detectRightOpenEnds(imgRight, midX, tform, cfg);
 
@@ -105,7 +99,7 @@ function domino_game()
             continue;
         end
 
-        % 3.2b Consistency guards: never (re)start the game by accident
+        % Board state checks
         if ~isempty(openEnds)
             gameStarted = true;
         end
@@ -130,7 +124,7 @@ function domino_game()
             end
         end
 
-        % 3.3 Robot decision and placement planning
+        % Plan move
         [movePlan, hasValidMove, hasMatchingValue] = selectAndPlanMove( ...
             availablePieces, openEnds, endsInfo, rightDominoes, ...
             [imgH, imgW], midX, tform, robCOMM, cfg);
@@ -162,7 +156,7 @@ function domino_game()
                     movePlan.targetEnd, movePlan.X_place, movePlan.Y_place, movePlan.anglePlace, movePlan.R_place);
         end
 
-        % 3.4 Execute Pick & Place with fanuctoolbox
+        % Execute pick and place
         if ~cfg.simulationMode
             executePickAndPlaceFanuc(robCOMM, movePlan, retract, cfg);
             gameStarted = true;

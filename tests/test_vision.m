@@ -1,17 +1,14 @@
-%% test_vision.m
-% Standalone computer vision test: detects dominoes (60x30x30 mm, values 1..5)
-% on a matte black background and prints pip values, centers (mm), and world angles.
+% Standalone vision test for domino detection and pip counting.
 
 clear; clc; close all;
 
-%% 1. Configuration & Calibration
+%% 1. Calibration and parameters
 repoDir = fileparts(fileparts(mfilename('fullpath')));
 if isempty(repoDir), repoDir = pwd; end
 calibData    = load(fullfile(repoDir, 'calibration', 'table_homography.mat'));
-cameraParams = calibData.cameraParams;  % cameraParameters object
-tform        = calibData.tform;         % projtform2d (Pixels -> Robot World mm)
+cameraParams = calibData.cameraParams;
+tform        = calibData.tform;
 
-% Nominal domino dimensions (mm)
 dominoLengthMM = 60.0;
 dominoWidthMM  = 30.0;
 dominoTolMM    = 12.0;
@@ -20,7 +17,7 @@ maxPipDiamMM   = 11.0;
 minPipCirc     = 0.55;
 showDebug      = true;
 
-%% 2. Acquisition & Lens Undistortion
+%% 2. Capture frame
 if ispc
     vid = videoinput('winvideo', 1, 'YUY2_640x480');
     set(vid, 'ReturnedColorspace', 'rgb');
@@ -37,7 +34,7 @@ end
 
 img = undistortImage(imgRaw, cameraParams);
 
-%% 3. White Rectangle Segmentation (Matte Black Background)
+%% 3. Segmentation
 gray = rgb2gray(img);
 bwWhite = imbinarize(gray);
 bwWhite = imopen(bwWhite, strel('disk', 1));
@@ -48,7 +45,7 @@ bwSolid = bwareaopen(bwSolid, 400);
 [L, numCandidates] = bwlabel(bwSolid);
 domStats = regionprops(L, 'Centroid', 'Orientation', 'MajorAxisLength', 'MinorAxisLength');
 
-%% 4. Geometric Filtering (mm) & Pip Counting
+%% 4. Filtering and pip counting
 dominoes = struct('id', {}, 'num1', {}, 'num2', {}, ...
                   'center_mm', {}, 'center1_mm', {}, 'center2_mm', {}, ...
                   'angle_mm', {}, 'center_px', {}, 'center1_px', {}, 'center2_px', {});
@@ -170,7 +167,7 @@ for i = 1:numel(dominoes)
 end
 hold off;
 
-%% 6. Summary Table
+%% 6. Results
 if ~isempty(dominoes)
     robotTable = table([dominoes.id]', [dominoes.num1]', [dominoes.num2]', ...
                        vertcat(dominoes.center_mm), [dominoes.angle_mm]', ...

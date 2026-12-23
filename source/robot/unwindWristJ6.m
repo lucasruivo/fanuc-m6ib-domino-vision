@@ -1,5 +1,5 @@
 function unwindWristJ6(robCOMM, j6Neutral, cfg)
-% UNWINDWRISTJ6 Rotates only Joint 6 in mid-air (at Z_safe) back to its untwisted neutral angle.
+% Resets J6 to its neutral angle.
     curJoints = Get_Joints(robCOMM);
     if isempty(curJoints) || numel(curJoints) ~= 6
         return;

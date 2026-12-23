@@ -1,6 +1,5 @@
 function dominoes = detectDominoesInRegion(imgRegion, offsetX, tform, cfg)
-% DETECTDOMINOESINREGION Detects 60x30 mm dominoes on a matte black background,
-% applying offsetX before converting pixel coordinates to robot world mm via tform.
+% Detects dominoes in an image region and computes their poses in mm.
     dominoes = struct('id', {}, 'num1', {}, 'num2', {}, ...
                       'center_mm', {}, 'center1_mm', {}, 'center2_mm', {}, ...
                       'angle_mm', {}, 'center_px', {}, 'center1_px', {}, 'center2_px', {});
@@ -11,15 +10,14 @@ function dominoes = detectDominoesInRegion(imgRegion, offsetX, tform, cfg)
 
     gray = rgb2gray(imgRegion);
 
-    % Global Otsu threshold separates white domino tops from the black matte table
+    % Segment white domino faces
     bwWhite = imbinarize(gray);
     bwWhite = imopen(bwWhite, strel('disk', 1));
 
-    % Fill black pip holes to obtain solid domino silhouettes
+    % Fill pip holes to get full domino masks
     bwSolid = imfill(bwWhite, 'holes');
     bwSolid = bwareaopen(bwSolid, cfg.minBlobAreaPx);
 
-    % Split touching domino blobs if any exist
     bwSolid = splitTouchingBlobs(bwSolid, offsetX, tform, cfg);
 
     [L, numCandidates] = bwlabel(bwSolid);
@@ -38,7 +36,7 @@ function dominoes = detectDominoesInRegion(imgRegion, offsetX, tform, cfg)
         longAxis  = [cosd(ori), -sind(ori)];
         shortAxis = [sind(ori),  cosd(ori)];
 
-        % Real-world length & width (mm) via global homography
+        % Check dimensions in mm
         [pL1_x, pL1_y] = pixelToTable(cFull(1) - a * longAxis(1),  cFull(2) - a * longAxis(2),  tform);
         [pL2_x, pL2_y] = pixelToTable(cFull(1) + a * longAxis(1),  cFull(2) + a * longAxis(2),  tform);
         lengthMM = hypot(pL2_x - pL1_x, pL2_y - pL1_y);
@@ -55,7 +53,7 @@ function dominoes = detectDominoesInRegion(imgRegion, offsetX, tform, cfg)
             continue;
         end
 
-        % Isolate black pips inside this domino
+        % Detect pips inside domino mask
         domMask = (L == k);
         domPips = domMask & ~bwWhite;
         domPips = imclose(domPips, strel('disk', 1));
@@ -121,7 +119,7 @@ function dominoes = detectDominoesInRegion(imgRegion, offsetX, tform, cfg)
 end
 
 function bwSplit = splitTouchingBlobs(bwSolid, offsetX, tform, cfg)
-% Attempts to split oversized connected blobs (e.g., two dominoes pushed flush together).
+% Splits touching domino blobs.
     bwSplit = bwSolid;
     [L, n] = bwlabel(bwSolid);
     if n == 0
@@ -168,7 +166,7 @@ function bwSplit = splitTouchingBlobs(bwSolid, offsetX, tform, cfg)
             end
         end
 
-        % Collinear pair pushed flush end-to-end (~120x30 mm): bisect along midpoint
+        % Split collinear end-to-end pair at midpoint
         if ~didSplit && abs(lengthMM - 2 * cfg.dominoLengthMM) <= 2 * cfg.dominoTolMM && ...
            abs(widthMM - cfg.dominoWidthMM) <= cfg.dominoTolMM
             [ys, xs] = find(blobMask);
