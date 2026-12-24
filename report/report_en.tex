@@ -1,0 +1,209 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[a4paper,margin=2.1cm]{geometry}
+\usepackage{lmodern,microtype}
+\usepackage{graphicx,subcaption,booktabs,array,amsmath,xcolor,enumitem,hyperref}
+\usepackage{needspace}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,fit,calc}
+
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue}
+\emergencystretch=3em
+\setlength{\parskip}{3pt}\setlength{\parindent}{0pt}
+\setlist{itemsep=0pt,topsep=2pt,parsep=0pt}
+\renewcommand{\thesection}{\arabic{section}}
+\usepackage{titlesec}
+\titleformat{\chapter}[hang]{\bfseries\Large}{\thechapter}{0.6em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{6pt}
+\titleformat{\section}{\bfseries\large}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titleformat{\subsection}{\bfseries\normalsize}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\makeatletter\renewcommand\thesection{\@arabic\c@section}\@addtoreset{section}{chapter}\makeatother
+
+\newcommand{\code}[1]{\texttt{\small\detokenize{#1}}}
+
+\begin{document}
+
+%================ COVER ================
+\begin{titlepage}
+\centering
+{\large University of Aveiro}\\[2pt]
+{\normalsize Department of Mechanical Engineering}\\[3cm]
+{\Huge\bfseries Fanuc M-6iB Domino Game}\\[10pt]
+{\Large Real-Robot Application Using Computer Vision}\\[6pt]
+{\large Practical Assignment No.~3}\\[3cm]
+{\large\textbf{Authors}}\\[4pt]
+Lucas Ruivo (ID 118849)\\
+Pedro Ferreira (ID 119240)\\[1.2cm]
+{\large\textbf{Course}}\\ Industrial Robotics\\[8pt]
+{\large\textbf{Degree}}\\ MRSI\\[8pt]
+{\large\textbf{Date}}\\ December 2026\\[1.2cm]
+{\large\textbf{YouTube Demonstration Video}}\\ \url{https://youtu.be/gPrcPrzrHnM}
+\vfill
+\end{titlepage}
+
+%================ BODY ================
+\section{Introduction and proposed task}
+This assignment comprises two applications developed for the Fanuc M-6iB industrial robot (two-finger pneumatic gripper): \textbf{Part~1}, a pre-programmed Teach Pendant routine written in TP language (\texttt{.LS} file), and \textbf{Part~2}, a \textsc{Matlab} application that controls the robot remotely over TCP/IP (RobCOMM) using computer vision. This report documents both parts.
+
+For Part~2, an alternative task to the standard assignment options is proposed: an \textbf{interactive domino game between a human player and the robot}. The pieces (60\,$\times$\,30\,$\times$\,30\,mm, pip values 1 to 5) are placed in a \emph{bank} on the left half of the image; the \emph{board} occupies the right half, where a straight chain grows along the robot $Y$ axis. On each turn, the camera reads both the available bank pieces and the board chain; the robot selects a piece matching one of the open ends, picks it up, rotates its wrist to match the piece orientation, and docks it onto the chain. If no valid move exists, the program reports the reason and does not move.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{12.2cm}@{}}\toprule
+\textbf{Req.} & \textbf{How it is (or is not) fulfilled}\\\midrule
+A (multi-plane) & In the delivered version, both the bank and the board lie on the table surface: pick ($Z_{\text{pick}}$) and place ($Z_{\text{pick}}+1.5$\,mm) occur on the same plane, so the minimum 5\,cm height difference is \textbf{not demonstrated}. \\
+B ($\ge3$ objects) & Each piece is identified by its pip pair (1--5): there are 15 distinct dominoes read from their pips, and the robot handles all matching ones.\\
+C (variable angle) & Pieces lie at arbitrary orientations in the bank; the angle is measured in the image (blob major axis) and compensated via the wrist rotation $R$.\\
+D (target location) & Each piece's destination is computed from the chain detected on the board (open ends, position, and outward direction). Only the 1\textsuperscript{st} piece, $[4|2]$, uses a fixed starting pose.\\\bottomrule
+\end{tabular}
+\caption{Part~2 requirements and their fulfillment status.}
+\end{table}
+
+\section{Setup and communications}
+\textbf{Robot:} TCP/IP connection to RobCOMM (\texttt{192.168.0.230:4900}) through the provided mini-toolbox (\code{Comm_Open}, \code{Get_Joints}, \code{Get_Cart_Abs}, \code{Mov_Joints}, \code{Mov_Cart_Abs}, \code{Check_Pos}, \code{Gripper_Open}, \code{Gripper_Close}, \code{WaitForFanucToStop}). RobCOMM requires a joint move before any Cartesian move, so this is executed as the first motion after connecting.
+
+\textbf{Camera:} fixed USB camera mounted above the table (Figure~\ref{fig:setup}), accessed via \code{webcam}/\code{videoinput}. Each captured frame is corrected for lens distortion (\code{undistortImage}) and split into two regions by a vertical line (44\,\% of the image width: bank $|$ board). Camera parameters (contrast, brightness, exposure, among others) were tuned using \emph{CameraController} to yield a nearly black-and-white image in which domino pips stand out sharply.
+
+\begin{figure}[htbp]\centering
+\begin{subfigure}[b]{0.52\textwidth}\centering
+  \includegraphics[height=4.3cm,keepaspectratio]{images/esquema.jpg}
+  \caption{Setup schematic and camera field of view (AI-generated).}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.45\textwidth}\centering
+  \includegraphics[height=4.3cm,keepaspectratio]{images/manipulador_fanuc.jpg}
+  \caption{Fanuc M-6iB manipulator in operation.}
+\end{subfigure}
+\caption{Experimental setup used in this project (fixed overhead camera and Fanuc M-6iB robot).}
+\label{fig:setup}
+\end{figure}
+
+\section{Calibrations and coordinate systems}
+\textbf{Intrinsic:} camera calibration with a checkerboard (\emph{Camera Calibrator}, photos captured via \code{capture_calibration_photos}), stored in \texttt{camera\_calib.mat}.
+
+\textbf{Extrinsic:} the checkerboard is laid flat on the table; \code{detect_table_corners} detects the inner corners and extracts the four outer extremes $P_1$--$P_4$. With the robot in \emph{T1/WORLD} and the closed gripper held vertically, the tip touches each corner and its $(X,Y)$ coordinates are recorded. \code{compute_table_homography} fits a projective homography (\code{fitgeotform2d}) from pixels to table-plane millimeters. Because four points determine a projective homography exactly, the fitting error is zero by construction.
+
+\textbf{Heights and gripper orientation.} Measured with the robot: $Z_{\text{top}}$ (touching the top face of a domino), $Z_{\text{pick}}=Z_{\text{top}}-15$\,mm (mid-height), $Z_{\text{safe}}$ (safe travel height), and the vertical orientation $(W,P,R_{\text{base}})$. All values are saved to \texttt{table\_homography.mat}. During play, picking uses $Z_{\text{pick}}$, placing uses $Z_{\text{pick}}+1.5$\,mm, and horizontal travel uses $Z_{\text{safe}}=\max(Z_{\text{safe}}^{\text{calib}},Z_{\text{top}}+90)$.
+
+\section{Computer vision}
+\subsection{Segmentation and pip reading}
+The following pipeline is applied to each region: \code{rgb2gray} $\to$ Otsu thresholding $\to$ morphological opening $\to$ hole filling (solid silhouette) $\to$ removal of small blobs. Touching blobs are split (\code{splitTouchingBlobs}). For each candidate blob, centroid, axes, and orientation are extracted (\code{regionprops}). Length and width are converted to millimeters through the homography and compared against 60\,$\times$\,30\,mm (12\,mm tolerance), rejecting reflections and cables. Pips are dark regions inside each silhouette, filtered by diameter (4--11\,mm) and circularity ($\ge0.55$), then counted on each side of the center along the major axis to produce $(n_1,n_2)$ with $1\le n_i\le5$.
+
+\subsection{Position, angle, and chain reconstruction}
+The domino center and both half-centers are projected into the robot frame, defining the piece angle along the $n_1\to n_2$ direction. On the board half, \code{detectRightOpenEnds} links neighboring half-dominoes (distance $<52$\,mm), builds the linear chain, and returns the two open ends (value, center, and outward direction), or an empty list if the board is empty. Figure~\ref{fig:visao} shows the vision and planning interface at the start of the game and with a four-piece chain on the board.
+
+\begin{figure}[htbp]\centering
+\begin{subfigure}[b]{0.48\textwidth}\centering
+  \includegraphics[width=\linewidth]{images/first.jpg}
+  \caption{Empty board: 5 bank pieces detected and initial pose \texttt{TARGET [2|4]}.}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\textwidth}\centering
+  \includegraphics[width=\linewidth]{images/last.jpg}
+  \caption{Four-piece chain: open ends \texttt{[5, 1]} and planned move \texttt{TARGET [4|5]}.}
+\end{subfigure}
+\caption{\textsc{Matlab} visualization of segmentation, pip reading, and move planning.}
+\label{fig:visao}
+\end{figure}
+
+\section{Planning and manipulation}
+\subsection{Robot decision}
+When the board is empty, the robot plays the initial piece $[4|2]$ at the fixed pose $(710.0;\,226.4)$\,mm aligned with the $Y$ axis. Otherwise, \code{selectAndPlanMove} filters pieces matching an open end and, in random order, computes the inline docking target:
+\[
+\mathbf{p}_{\text{new}}=\mathbf{p}_{\text{half}}+(w+g)\,\hat d+\tfrac{l}{4}\hat d,\qquad w=30,\;l=60,\;g=12\text{ mm},
+\]
+orienting the domino so that the matching value faces the open end (the gap $g$ absorbs placement errors). A candidate is accepted only if all 4 corners lie inside the board half, there is no overlap with existing pieces, and the controller confirms reachability (\code{Check_Pos}). Wrist orientation chooses between a $0^\circ$ or $180^\circ$ grip to minimize cumulative J6 twist (protecting the pneumatic hoses), inserting an intermediate waypoint at $R_{\text{base}}$ if the total rotation exceeds $170^\circ$.
+
+\subsection{Trajectory and safety}
+Picking and placing follow an inverted-U portal path (\code{executePickAndPlaceFanuc}): lift vertically to $Z_{\text{safe}}$, travel horizontally, descend vertically at approach speed, actuate the gripper, and lift back up. Every move (\code{moveCartAbsSafe}) completes only after \code{Get_Cart_Abs} confirms the TCP reached both position (4\,mm tolerance; 1.5\,mm before actuating the gripper) and orientation $R$ ($3^\circ$) and settled stationary; otherwise an error is raised, preventing the gripper from closing mid-descent. After each turn, J6 unwinds in mid-air and the arm retracts outside the camera field of view.
+
+\subsection{Missing conditions}
+The program detects invalid game states and informs the user instead of acting: no pieces in the bank (retries capture); no piece matching the open ends (passes the turn); no space on the board or unreachable target (passes the turn); initial piece $[4|2]$ missing on an empty board, or a board that suddenly reads empty mid-game (stops with an error message).
+
+\needspace{9cm}
+\section{Flowcharts}
+\tikzset{
+  blk/.style={rectangle,draw,rounded corners=2pt,minimum height=0.62cm,minimum width=3.2cm,font=\scriptsize,align=center,fill=blue!6},
+  dec/.style={diamond,draw,aspect=2.6,inner sep=0pt,font=\scriptsize,align=center,fill=yellow!15},
+  ptb/.style={rectangle,draw,dashed,minimum height=0.62cm,font=\scriptsize,align=center,fill=red!6},
+  arr/.style={-{Stealth[length=1.8mm]},thick}}
+\begin{figure}[h]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[blk](a)at(0,0){Load calibrations\\and configuration};
+\node[blk](b)at(4.0,0){Connect RobCOMM;\\initial joints; retract};
+\node[blk](c)at(8.0,0){Wait for human\\move (ENTER)};
+\node[blk](d)at(12.0,0){Capture undistorted\\frame and split};
+\node[blk](e)at(12.0,-1.5){Detect bank pieces\\and board chain};
+\node[dec](f)at(8.0,-1.5){Valid\\move?};
+\node[blk](j)at(4.0,-1.5){Report reason;\\pass turn / stop};
+\node[blk](g)at(8.0,-3.2){Select piece and target\\(reach, clearance)};
+\node[blk](h)at(4.0,-3.2){Pick $\to$ place\\(inverted-U path)};
+\node[blk](i)at(0,-3.2){Retract arm\\(J6 unwound)};
+\draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--(d);\draw[arr](d)--(e);\draw[arr](e)--(f);
+\draw[arr](f)--node[right,font=\scriptsize]{yes}(g);
+\draw[arr](f)--node[above,font=\scriptsize]{no}(j);
+\draw[arr](g)--(h);\draw[arr](h)--(i);
+\draw[arr](i.west)--(-2.1,-3.2)--(-2.1,1.1)--(8.0,1.1)--(c.north);
+\draw(j.west)--(-2.1,-1.5);
+\end{tikzpicture}}
+\caption{Flowchart for Part~2 (\textsc{Matlab} application).}
+\end{figure}
+\begin{figure}[h]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[blk](p1)at(0,0){Setup: UFRAME/UTOOL,\\50\,\% override, registers};
+\node[blk](p2)at(4.0,0){J $P_1$ (home);\\\texttt{HANDOPEN}};
+\node[blk](p3)at(8.0,0){Cycle 1: pick $P_3$;\\arc $P_5$--$P_6$; place $P_8$};
+\node[blk](p4)at(12.0,0){Cycle 2: pick $P_{10}$;\\arc $P_{11}$--$P_{12}$; place $P_{13}$};
+\node[blk](p5)at(12.0,-1.5){Cycle 3: pick $P_{15}$;\\move $P_{18}$; place $P_{19}$};
+\node[blk](p6)at(8.0,-1.5){Cycle 4: pick $P_{21}$;\\wrist rot.; arc $P_{24}$--$P_{25}$};
+\node[blk](p7)at(4.0,-1.5){Release at $P_{26}$\\(\texttt{HANDOPEN})};
+\node[blk](p8)at(0,-1.5){J $P_1$ (home);\\end of program};
+\draw[arr](p1)--(p2);\draw[arr](p2)--(p3);\draw[arr](p3)--(p4);\draw[arr](p4)--(p5);
+\draw[arr](p5)--(p6);\draw[arr](p6)--(p7);\draw[arr](p7)--(p8);
+\end{tikzpicture}}
+\caption{Flowchart for Part~1 (Teach Pendant program).}
+\end{figure}
+
+\section{Part 1 -- Teach Pendant program (TP)}
+The program \texttt{TP3\_RI\_119240\_118849\_TEST} (\texttt{.LS} file, 50 lines) demonstrates the robot motion types without vision: \textbf{four pick-and-place cycles} moving a piece from the $Y<0$ side of the workbench to the $Y>0$ side. Each cycle approaches above the pick point in joint motion, descends linearly, closes the gripper, lifts, and transports the piece using joint, linear, and circular arc motions before opening the gripper at the drop height and returning to the home pose $P_1$. Cycle~3 includes a wrist orientation change ($P_{17}$ and $P_{19}$ with $W\approx-142^\circ$), and cycle~4 performs a wrist rotation at $P_{22}\to P_{23}$ prior to the circular arc $P_{24}$--$P_{25}$. The pneumatic gripper is actuated through \texttt{HANDOPEN} and \texttt{HANDCLOS} subprograms invoked with \texttt{CALL}.
+
+The routine selects user and tool frames (\texttt{UFRAME\_NUM=1}, \texttt{UTOOL\_NUM=1}), sets a 50\,\% speed \emph{override}, initializes registers \texttt{R[20]} and \texttt{R[21]}, and uses 10--40\,\% joint speeds and 100--200\,mm/s linear speeds, with \texttt{FINE} terminations at pick/place points and \texttt{CNT} blending at intermediate waypoints.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}lcc@{}}\toprule
+\textbf{Item} & \textbf{Count in program}\\\midrule
+Effective lines & 50\\
+Joint moves (\texttt{J}) & 17\\
+Linear moves (\texttt{L}) & 14\\
+Circular moves (\texttt{C}) & 3\\
+Gripper actuations & 9 (5 open, 4 close)\\\bottomrule
+\end{tabular}
+\caption{Instruction counts in the \texttt{.LS} file.}
+\end{table}
+
+\section{Implemented functions (Part 2)}
+\begingroup\footnotesize\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{11.4cm}@{}}\toprule
+\textbf{Module} & \textbf{Functions}\\\midrule
+\texttt{domino\_game} & Entry point: initialization, robot connection, turn loop, and consistency checks.\\
+\texttt{config} & \code{createConfig} (parameters), \code{loadCalibrations}.\\
+\texttt{vision} & \code{captureCalibratedImage}, \code{detectDominoesInRegion} (blobs, pips, angle; includes \code{splitTouchingBlobs}), \code{detectLeftPieces}, \code{detectRightOpenEnds}, \code{pixelToTable}, \code{updateVisualization}.\\
+\texttt{logic} & \code{selectAndPlanMove} (piece and target selection; includes \code{computeGripperAngles}, \code{isInsideRightZone}, \code{hasOverlap}, \code{checkPickPlaceReach}), \code{wrapAngle180}.\\
+\texttt{robot} & \code{executePickAndPlaceFanuc}, \code{moveCartAbsSafe}, \code{moveJointsSafe} (both confirm physical arrival), \code{liftVerticallyIfLow}, \code{unwindWristJ6}, \code{retractOutOfView}, \code{configureRetractPose}, \code{flushTCPBuffer}, \code{safeCloseComm}.\\
+\texttt{calibration} & \code{capture_calibration_photos}, \code{detect_table_corners}, \code{compute_table_homography}.\\
+\texttt{tests} & \code{test_vision}, \code{test_pixel_to_mm}, \code{test_fanuc_comm}.\\\bottomrule
+\end{tabular}
+\endgroup
+
+\section{Limitations and conclusion}
+The homography maps the table plane while the top face of each domino sits 30\,mm higher, introducing parallax error that grows toward the image edges. The overhead camera mount was not fully rigid, so slight bumps to the table or frame caused minor shifts. Since calibration assumes a stationary camera, this accounts for most of the small placement inaccuracies observed afterward. The first piece uses a fixed starting pose, and detection relies on lighting and contrast between the white domino faces and the matte black table. There is no closed-loop pick/place confirmation: the actual outcome is verified in the image captured on the next turn. Finally, Requirement~A (planes separated by at least 5\,cm) is not demonstrated in this single-plane version.
+
+The application integrates robot and camera communication, camera--table--robot calibration, domino detection with pip reading and angle estimation, inline chain docking, and motion execution with physical arrival confirmation, while cleanly handling missing game conditions. The demonstration video is linked on the cover page.
+
+\section*{AI usage statement}
+\enlargethispage{1.2\baselineskip}
+During the development of this project, generative AI tools were used as an auxiliary aid for structuring and debugging \textsc{Matlab} code, as well as for language editing and \LaTeX{} formatting of this report. All system design, calibration, experimental testing on the real robot, and final validation of the code and results were carried out and verified by the authors.
+\end{document}

@@ -5,3 +5,12 @@
 *.asv
 *.m~
 calibration/temp_checkerboard_corners.mat
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz

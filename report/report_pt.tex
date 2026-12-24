@@ -1,0 +1,212 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+\usepackage[a4paper,margin=2.1cm]{geometry}
+\usepackage{lmodern,microtype}
+\usepackage{graphicx,subcaption,booktabs,array,amsmath,xcolor,enumitem,hyperref}
+\usepackage{needspace}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,fit,calc}
+
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue}
+\emergencystretch=3em
+\setlength{\parskip}{3pt}\setlength{\parindent}{0pt}
+\setlist{itemsep=0pt,topsep=2pt,parsep=0pt}
+\renewcommand{\thesection}{\arabic{section}}
+\usepackage{titlesec}
+\titleformat{\chapter}[hang]{\bfseries\Large}{\thechapter}{0.6em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{6pt}
+\titleformat{\section}{\bfseries\large}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titleformat{\subsection}{\bfseries\normalsize}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\makeatletter\renewcommand\thesection{\@arabic\c@section}\@addtoreset{section}{chapter}\makeatother
+
+% Marcadores a preencher
+\newcommand{\todo}[1]{{\color{red}\textbf{[#1]}}}
+\newcommand{\code}[1]{\texttt{\small\detokenize{#1}}}
+
+\begin{document}
+
+%================ CAPA ================
+\begin{titlepage}
+\centering
+{\large Universidade de Aveiro}\\[2pt]
+{\normalsize Departamento de Engenharia Mec\^anica}\\[3cm]
+{\Huge\bfseries Fanuc M-6iB Domino Game}\\[10pt]
+{\Large Aplica\c{c}\~ao com um rob\^o real usando vis\~ao artificial}\\[6pt]
+{\large Trabalho Pr\'atico n.\textsuperscript{o} 3}\\[3cm]
+{\large\textbf{Autores}}\\[4pt]
+Lucas Ruivo (n.\textsuperscript{o} mec.\ 118849)\\
+Pedro Ferreira (n.\textsuperscript{o} mec.\ 119240)\\[1.2cm]
+{\large\textbf{Disciplina}}\\ Rob\'otica Industrial\\[8pt]
+{\large\textbf{Curso}}\\ MRSI\\[8pt]
+{\large\textbf{Data}}\\ Dezembro de 2026\\[1.2cm]
+{\large\textbf{Filme no YouTube}}\\ \url{https://youtu.be/gPrcPrzrHnM?si=dna4CqihI5_J782X}
+\vfill
+\end{titlepage}
+
+%================ CORPO ================
+\section{Introdu\c{c}\~ao e tarefa proposta}
+O trabalho \'e composto por duas aplica\c{c}\~oes com o rob\^o Fanuc M-6iB (gripper pneum\'atico de dois dedos): a \textbf{Parte~1}, um programa pr\'e-programado na consola em linguagem TP (ficheiro \texttt{.LS}, entregue \`a parte), e a \textbf{Parte~2}, uma aplica\c{c}\~ao em Matlab que controla o rob\^o remotamente por TCP/IP (RobCOMM) e usa vis\~ao artificial. Este relat\'orio descreve ambas.
+
+Na Parte~2 prop\~oe-se uma tarefa alternativa \`as tipologias do enunciado: um \textbf{jogo de domin\'o entre uma pessoa e o rob\^o}. As pe\c{c}as (60\,$\times$\,30\,$\times$\,30\,mm, pintas 1 a 5) est\~ao num \emph{banco} na metade esquerda da imagem; o \emph{tabuleiro} fica na metade direita, onde se forma uma cadeia em linha reta ao longo do eixo $Y$ do rob\^o. Em cada turno a c\^amara l\^e as pe\c{c}as do banco e a cadeia, o rob\^o escolhe uma pe\c{c}a que case com uma das pontas abertas, apanha-a, roda o punho conforme o \^angulo da pe\c{c}a e encaixa-a na cadeia. Se n\~ao for poss\'ivel jogar, o programa di-lo e n\~ao avan\c{c}a.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{12.2cm}@{}}\toprule
+\textbf{Req.} & \textbf{Como \'e (ou n\~ao \'e) cumprido}\\\midrule
+A (multiplanos) & Na vers\~ao entregue o banco e o tabuleiro est\~ao ambos sobre a mesa: pega ($Z_{\text{pega}}$) e coloca\c{c}\~ao ($Z_{\text{pega}}+1{,}5$\,mm) ocorrem no mesmo plano, pelo que a diferen\c{c}a m\'inima de 5\,cm \textbf{n\~ao est\'a demonstrada}. \\
+B ($\ge3$ objetos) & Cada pe\c{c}a \'e distinguida pelo par de valores (1--5): h\'a 15 pe\c{c}as diferentes, lidas pelas pintas, e o rob\^o manipula todas as que casam.\\
+C (\^angulo vari\'avel) & As pe\c{c}as t\^em orienta\c{c}\~ao livre no banco; o \^angulo \'e medido na imagem (eixo maior do blob) e compensado na rota\c{c}\~ao $R$ do punho.\\
+D (local de destino) & O destino de cada pe\c{c}a \'e calculado a partir da cadeia detetada no tabuleiro (pontas abertas, posi\c{c}\~ao e dire\c{c}\~ao de sa\'ida). Apenas a 1.\textsuperscript{a} pe\c{c}a, $[4|2]$, vai para uma pose inicial fixa.\\\bottomrule
+\end{tabular}
+\caption{Requisitos da Parte~2 e a sua realiza\c{c}\~ao.}
+\end{table}
+
+\section{Setup e comunica\c{c}\~oes}
+\textbf{Rob\^o:} liga\c{c}\~ao TCP/IP ao RobCOMM (\texttt{192.168.0.230:4900}) com a mini-toolbox fornecida (\code{Comm_Open}, \code{Get_Joints}, \code{Get_Cart_Abs}, \code{Mov_Joints}, \code{Mov_Cart_Abs}, \code{Check_Pos}, \code{Gripper_Open}, \code{Gripper_Close}, \code{WaitForFanucToStop}). O RobCOMM exige um movimento em juntas antes de qualquer movimento cartesiano: \'e o primeiro passo ap\'os a liga\c{c}\~ao. 
+
+\textbf{C\^amara:} USB, fixa sobre a mesa (Figura~\ref{fig:setup}), lida com \code{webcam}/\code{videoinput}. Cada imagem \'e corrigida da distor\c{c}\~ao (\code{undistortImage}) e dividida em duas metades por uma linha vertical (44\,\% da largura: banco $|$ tabuleiro). Os par\^ametros da c\^amara (contraste, brilho, exposi\c{c}\~ao, entre outros) foram ajustados com a aplica\c{c}\~ao \emph{CameraController}, de modo a obter uma imagem praticamente a preto e branco, em que as pintas dos domin\'os se distinguem com grande nitidez.
+
+\begin{figure}[htbp]\centering
+\begin{subfigure}[b]{0.52\textwidth}\centering
+  \includegraphics[height=4.3cm,keepaspectratio]{images/esquema.jpg}
+  \caption{Esquema do setup e campo de vis\~ao. Feito com IA}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.45\textwidth}\centering
+  \includegraphics[height=4.3cm,keepaspectratio]{images/manipulador_fanuc.jpg}
+  \caption{Manipulador Fanuc M-6iB em opera\c{c}\~ao.}
+\end{subfigure}
+\caption{Montagem experimental utilizada no trabalho (c\^amara fixa sobre a bancada e rob\^o Fanuc M-6iB).}
+\label{fig:setup}
+\end{figure}
+
+\section{Calibra\c{c}\~oes e sistemas de coordenadas}
+\textbf{Intr\'inseca:} Calibra\c{c}\~ao da c\^amara com um tabuleiro de xadrez (\emph{Camera Calibrator}, fotos tiradas por \code{capture_calibration_photos}), guardada em \texttt{camera\_calib.mat}.
+
+\textbf{Extr\'inseca:} O tabuleiro de xadrez \'e colocado plano na mesa; \code{detect_table_corners} deteta os cantos e identifica os quatro extremos $P_1$--$P_4$. Com o rob\^o em \emph{T1/WORLD} e o gripper vertical e fechado, toca-se em cada canto e leem-se as coordenadas $(X,Y)$. \code{compute_table_homography} ajusta uma homografia projetiva (\code{fitgeotform2d}) pixel $\to$ mm do plano da mesa. Como quatro pontos determinam a homografia exatamente, o erro de ajuste \'e nulo por constru\c{c}\~ao.
+
+\textbf{Cotas e orienta\c{c}\~ao do gripper.} Medidas com o rob\^o: $Z_{\text{topo}}$ (toque no topo de um domin\'o), $Z_{\text{pega}}=Z_{\text{topo}}-15$\,mm (a meio da altura), $Z_{\text{seg}}$ (altura de desloca\c{c}\~ao segura) e a orienta\c{c}\~ao vertical $(W,P,R_{\text{base}})$. Tudo \'e guardado em \texttt{table\_homography.mat}. Em jogo, a pega usa $Z_{\text{pega}}$, a largada $Z_{\text{pega}}+1{,}5$\,mm e as desloca\c{c}\~oes $Z_{\text{seg}}=\max(Z_{\text{seg}}^{\text{calib}},Z_{\text{topo}}+90)$.
+
+\section{Vis\~ao artificial}
+\subsection{Segmenta\c{c}\~ao e leitura das pintas}
+Em cada metade \'e aplicada a seguinte sequ\^encia: \code{rgb2gray} $\to$ limiar de Otsu $\to$ abertura morfol\'ogica $\to$ preenchimento de buracos (silhueta s\'olida) $\to$ remo\c{c}\~ao de objetos pequenos. Blobs encostados s\~ao separados (\code{splitTouchingBlobs}). Por blob obt\^em-se centroide, eixos e orienta\c{c}\~ao (\code{regionprops}). O comprimento e a largura s\~ao convertidos para mm com a homografia e comparados com 60$\times$30\,mm (toler\^ancia 12\,mm), o que rejeita reflexos e cabos. As pintas s\~ao as regi\~oes escuras dentro da silhueta, filtradas por di\^ametro (4--11\,mm) e circularidade ($\ge0{,}55$), contando-se as pintas de cada lado do centro, projetadas no eixo maior, dando $(n_1,n_2)$ com $1\le n_i\le5$.
+
+\subsection{Posi\c{c}\~ao, \^angulo e cadeia}
+O centro e as duas meias-pe\c{c}as s\~ao convertidos para o referencial do rob\^o, sendo o \^angulo, a dire\c{c}\~ao $n_1\to n_2$. No tabuleiro, \code{detectRightOpenEnds} liga as meias-pe\c{c}as vizinhas (dist\^ancia $<52$\,mm), constr\'oi a cadeia linear e devolve as duas pontas abertas (valor, centro e dire\c{c}\~ao de sa\'ida), ou lista vazia se o tabuleiro est\'a vazio. A Figura~\ref{fig:visao} ilustra a interface de vis\~ao e planeamento no in\'icio da partida e com uma cadeia de quatro pe\c{c}as j\'a formada.
+
+\begin{figure}[htbp]\centering
+\begin{subfigure}[b]{0.48\textwidth}\centering
+  \includegraphics[width=\linewidth]{images/first.jpg}
+  \caption{Tabuleiro vazio: dete\c{c}\~ao das 5 pe\c{c}as do banco e pose inicial \texttt{TARGET [2|4]}.}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\textwidth}\centering
+  \includegraphics[width=\linewidth]{images/last.jpg}
+  \caption{Cadeia com 4 pe\c{c}as: pontas abertas \texttt{[5, 1]} e destino \texttt{TARGET [4|5]}.}
+\end{subfigure}
+\caption{Visualiza\c{c}\~ao em \textsc{Matlab} da segmenta\c{c}\~ao, leitura das pintas e planeamento da jogada.}
+\label{fig:visao}
+\end{figure}
+
+\section{Planeamento e manipula\c{c}\~ao}
+\subsection{Decis\~ao do rob\^o}
+Tabuleiro vazio: joga a pe\c{c}a inicial $[4|2]$ na pose fixa $(710{,}0;\,226{,}4)$\,mm segundo o eixo $Y$. Caso contr\'ario, \code{selectAndPlanMove} filtra as pe\c{c}as que casam com uma ponta e, por ordem aleat\'oria, calcula o destino em linha com a cadeia:
+\[
+\mathbf{p}_{\text{novo}}=\mathbf{p}_{\text{meia}}+(w+g)\,\hat d+\tfrac{l}{4}\hat d,\qquad w=30,\;l=60,\;g=12\text{ mm},
+\]
+orientando a pe\c{c}a para que o n\'umero igual fique voltado para a ponta (a folga $g$ absorve erros de coloca\c{c}\~ao). Um candidato s\'o \'e aceite se os 4 cantos ficam dentro da metade do tabuleiro, n\~ao h\'a sobreposi\c{c}\~ao e o controlador confirma o alcance (\code{Check_Pos}). A rota\c{c}\~ao do punho escolhe entre a pega a $0^\circ$ ou $180^\circ$ a que minimiza a tor\c{c}\~ao acumulada da junta J6 (prote\c{c}\~ao das mangueiras pneum\'aticas), com um ponto intermedi\'ario em $R_{\text{base}}$ se a tor\c{c}\~ao exceder $170^\circ$.
+
+\subsection{Trajet\'oria e seguran\c{c}a}
+A pega e a coloca\c{c}\~ao seguem um caminho em U invertido (\code{executePickAndPlaceFanuc}): subir na vertical at\'e $Z_{\text{seg}}$, deslocar na horizontal, descer na vertical \`a velocidade de aproxima\c{c}\~ao, fechar/abrir o gripper e voltar a subir. Cada movimento (\code{moveCartAbsSafe}) s\'o termina quando \code{Get_Cart_Abs} confirma que o TCP chegou \`a posi\c{c}\~ao (toler\^ancia de 4\,mm, 1{,}5\,mm antes de atuar o gripper) e \`a orienta\c{c}\~ao $R$ (3$^\circ$) e est\'a parado, caso contr\'ario h\'a erro, evitando fechar o gripper a meio da descida. No fim da jogada desenrola-se J6 no ar e o bra\c{c}o recolhe para fora do campo de vis\~ao.
+
+\subsection{Condi\c{c}\~oes em falta}
+O programa deteta a falta de condi\c{c}\~oes para jogar e informa o utilizador em vez de agir: sem pe\c{c}as no banco (repete a leitura); sem pe\c{c}a compat\'ivel com as pontas (passa a vez); sem espa\c{c}o no tabuleiro ou fora do alcance (passa a vez); pe\c{c}a inicial $[4|2]$ ausente com o tabuleiro vazio, ou tabuleiro que passa a vazio a meio do jogo (o jogo para com mensagem).
+
+\needspace{9cm}
+\section{Fluxogramas}
+\tikzset{
+  blk/.style={rectangle,draw,rounded corners=2pt,minimum height=0.62cm,minimum width=3.2cm,font=\scriptsize,align=center,fill=blue!6},
+  dec/.style={diamond,draw,aspect=2.6,inner sep=0pt,font=\scriptsize,align=center,fill=yellow!15},
+  ptb/.style={rectangle,draw,dashed,minimum height=0.62cm,font=\scriptsize,align=center,fill=red!6},
+  arr/.style={-{Stealth[length=1.8mm]},thick}}
+\begin{figure}[h]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[blk](a)at(0,0){Carregar calibra\c{c}\~oes\\e configura\c{c}\~ao};
+\node[blk](b)at(4.0,0){Ligar RobCOMM;\\juntas iniciais; recolher};
+\node[blk](c)at(8.0,0){Aguardar jogada\\humana (ENTER)};
+\node[blk](d)at(12.0,0){Capturar imagem\\(sem distor\c{c}\~ao), dividir};
+\node[blk](e)at(12.0,-1.5){Detetar pe\c{c}as do banco\\e cadeia do tabuleiro};
+\node[dec](f)at(8.0,-1.5){Pode\\jogar?};
+\node[blk](j)at(4.0,-1.5){Informar motivo;\\passar a vez / parar};
+\node[blk](g)at(8.0,-3.2){Escolher pe\c{c}a e destino\\(alcance, espa\c{c}o)};
+\node[blk](h)at(4.0,-3.2){Pega $\to$ coloca\c{c}\~ao\\(caminho em U invertido)};
+\node[blk](i)at(0,-3.2){Recolher bra\c{c}o\\(J6 desenrolado)};
+\draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--(d);\draw[arr](d)--(e);\draw[arr](e)--(f);
+\draw[arr](f)--node[right,font=\scriptsize]{sim}(g);
+\draw[arr](f)--node[above,font=\scriptsize]{n\~ao}(j);
+\draw[arr](g)--(h);\draw[arr](h)--(i);
+\draw[arr](i.west)--(-2.1,-3.2)--(-2.1,1.1)--(8.0,1.1)--(c.north);
+\draw(j.west)--(-2.1,-1.5);
+\end{tikzpicture}}
+\caption{Fluxograma da Parte~2 (aplica\c{c}\~ao Matlab).}
+\end{figure}
+\begin{figure}[h]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[blk](p1)at(0,0){Configurar: UFRAME/UTOOL,\\override 50\,\%, registos};
+\node[blk](p2)at(4.0,0){J $P_1$ (casa);\\\texttt{HANDOPEN}};
+\node[blk](p3)at(8.0,0){Ciclo 1: pega $P_3$;\\arco $P_5$--$P_6$; larga $P_8$};
+\node[blk](p4)at(12.0,0){Ciclo 2: pega $P_{10}$;\\arco $P_{11}$--$P_{12}$; larga $P_{13}$};
+\node[blk](p5)at(12.0,-1.5){Ciclo 3: pega $P_{15}$;\\desloca $P_{18}$; larga $P_{19}$};
+\node[blk](p6)at(8.0,-1.5){Ciclo 4: pega $P_{21}$;\\roda punho; arco $P_{24}$--$P_{25}$};
+\node[blk](p7)at(4.0,-1.5){Larga em $P_{26}$\\(\texttt{HANDOPEN})};
+\node[blk](p8)at(0,-1.5){J $P_1$ (casa);\\fim do programa};
+\draw[arr](p1)--(p2);\draw[arr](p2)--(p3);\draw[arr](p3)--(p4);\draw[arr](p4)--(p5);
+\draw[arr](p5)--(p6);\draw[arr](p6)--(p7);\draw[arr](p7)--(p8);
+\end{tikzpicture}}
+\caption{Fluxograma da Parte~1.}
+\end{figure}
+
+\section{Parte 1 -- Programa na consola (TP)}
+O programa \texttt{TP3\_RI\_119240\_118849\_TEST} (ficheiro \texttt{.LS}, 50 linhas) ilustra os v\'arios tipos de movimento do rob\^o sem vis\~ao: \textbf{quatro ciclos de pega e coloca\c{c}\~ao} de uma pe\c{c}a, da zona $Y<0$ para a zona $Y>0$ da bancada. Cada ciclo aproxima-se do ponto de pega por cima em juntas, desce em linha reta, fecha o gripper, sobe, e transporta a pe\c{c}a com movimentos em juntas, retas e arcos de c\'irculo, terminando por abrir o gripper numa cota de largada e regressar \`a posi\c{c}\~ao de casa $P_1$. O ciclo~3 inclui uma troca de orienta\c{c}\~ao do punho (pontos $P_{17}$ e $P_{19}$ com $W\approx-142^\circ$) e o ciclo~4 uma rota\c{c}\~ao do punho em $P_{22}\to P_{23}$ antes do arco $P_{24}$--$P_{25}$. A atua\c{c}\~ao do gripper pneum\'atico \'e feita pelos programas \texttt{HANDOPEN} e \texttt{HANDCLOS}, chamados com \texttt{CALL}.
+
+O programa define o referencial de utilizador e a ferramenta (\texttt{UFRAME\_NUM=1}, \texttt{UTOOL\_NUM=1}), um \emph{override} de 50\,\%, inicializa os registos \texttt{R[20]} e \texttt{R[21]} e usa velocidades de 10--40\,\% nas juntas e 100--200\,mm/s nas retas, com terminais \texttt{FINE} nos pontos de pega e largada e \texttt{CNT} nas passagens, para movimentos cont\'inuos.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}lcc@{}}\toprule
+\textbf{Requisito} & \textbf{No programa}\\\midrule
+Linhas efetivas & 50\\
+Movimentos em juntas (\texttt{J}) & 17\\
+Movimentos lineares (\texttt{L}) & 14\\
+Movimentos circulares (\texttt{C}) & 3\\
+Atua\c{c}\~oes do gripper & 9 (5 aberturas, 4 fechos)\\\bottomrule
+\end{tabular}
+\caption{Contagem no ficheiro \texttt{.LS}.}
+\end{table}
+
+\section{Fun\c{c}\~oes criadas (Parte 2)}
+\begingroup\footnotesize\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{11.4cm}@{}}\toprule
+\textbf{M\'odulo} & \textbf{Fun\c{c}\~oes}\\\midrule
+\texttt{domino\_game} & Ponto de entrada: inicializa\c{c}\~ao, liga\c{c}\~ao ao rob\^o, ciclo de turnos e prote\c{c}\~oes de consist\^encia.\\
+\texttt{config} & \code{createConfig} (par\^ametros), \code{loadCalibrations}.\\
+\texttt{vision} & \code{captureCalibratedImage}, \code{detectDominoesInRegion} (blobs, pintas, \^angulo; inclui \code{splitTouchingBlobs}), \code{detectLeftPieces}, \code{detectRightOpenEnds}, \code{pixelToTable}, \code{updateVisualization}.\\
+\texttt{logic} & \code{selectAndPlanMove} (escolha da pe\c{c}a e destino; inclui \code{computeGripperAngles}, \code{isInsideRightZone}, \code{hasOverlap}, \code{checkPickPlaceReach}), \code{wrapAngle180}.\\
+\texttt{robot} & \code{executePickAndPlaceFanuc}, \code{moveCartAbsSafe}, \code{moveJointsSafe} (ambas confirmam a chegada f\'isica), \code{liftVerticallyIfLow}, \code{unwindWristJ6}, \code{retractOutOfView}, \code{configureRetractPose}, \code{flushTCPBuffer}, \code{safeCloseComm}.\\
+\texttt{calibration} & \code{capture_calibration_photos}, \code{detect_table_corners}, \code{compute_table_homography}.\\
+\texttt{tests} & \code{test_vision}, \code{test_pixel_to_mm}, \code{test_fanuc_comm}.\\\bottomrule
+\end{tabular}
+\endgroup
+
+\section{Limita\c{c}\~oes e conclus\~ao}
+A homografia \'e a do plano da mesa e o topo das pe\c{c}as est\'a 30\,mm acima, o que introduz um erro de paralaxe que cresce para a periferia da imagem. A c\^amara ficou fixa \`a estrutura de suporte de forma pouco r\'igida, pelo que pequenos toques na mesa ou na estrutura a deslocavam ligeiramente. Como a calibra\c{c}\~ao pressup\~oe a c\^amara im\'ovel, isso gerou pequenos erros de posi\c{c}\~ao que explicam, em grande parte, as imperfei\c{c}\~oes observadas ap\'os a calibra\c{c}\~ao. A 1.\textsuperscript{a} pe\c{c}a vai para uma pose fixa e a vis\~ao depende da ilumina\c{c}\~ao e do contraste das pe\c{c}as brancas sobre a mesa preta. N\~ao h\'a verifica\c{c}\~ao autom\'atica de que a pe\c{c}a foi pega e colocada: o estado real \'e lido na imagem do turno seguinte. Por fim, o requisito A (planos com diferen\c{c}a m\'inima de 5\,cm) n\~ao est\'a demonstrado nesta vers\~ao, em que banco e tabuleiro est\~ao no mesmo plano.
+
+
+A aplica\c{c}\~ao integra comunica\c{c}\~ao com o rob\^o e a c\^amara, calibra\c{c}\~ao c\^amara--mesa--rob\^o, dete\c{c}\~ao de pe\c{c}as com leitura das pintas e do \^angulo, planeamento do encaixe na cadeia e manipula\c{c}\~ao com confirma\c{c}\~ao f\'isica dos movimentos, detetando a falta de condi\c{c}\~oes para jogar. O filme est\'a dispon\'ivel no link indicado na capa.
+
+\section*{Declara\c{c}\~ao de utiliza\c{c}\~ao de IA}
+Durante o desenvolvimento deste trabalho foram utilizadas ferramentas de intelig\^encia artificial generativa como apoio auxiliar na estrutura\c{c}\~ao e debugging de c\'odigo \textsc{Matlab}, bem como na revis\~ao lingu\'istica e formata\c{c}\~ao do presente relat\'orio em \LaTeX. Toda a conce\c{c}\~ao da aplica\c{c}\~ao, calibra\c{c}\~ao, testes experimentais com o rob\^o real e valida\c{c}\~ao final do c\'odigo e dos resultados foram realizados e verificados pelos autores.
+\end{document}
+
